@@ -1,0 +1,5 @@
+obj/
+bin/
+ReadMe.md
+Dockerfile
+.dockerignore
