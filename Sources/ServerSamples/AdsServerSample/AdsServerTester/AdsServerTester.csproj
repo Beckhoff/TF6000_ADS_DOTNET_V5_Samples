@@ -3,13 +3,13 @@
   <PropertyGroup>
     <RootNamespace>AdsServerTester</RootNamespace>
     <AssemblyName>AdsServerTester</AssemblyName>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <OutputType>WinExe</OutputType>
     <StartupObject>AdsSampleServerTester</StartupObject>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Beckhoff.TwinCAT.Ads.Server" Version="6.*" />
+    <PackageReference Include="Beckhoff.TwinCAT.Ads.Server" Version="7.*" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AdsServerConsoleApp\AdsServerConsoleApp.csproj" />

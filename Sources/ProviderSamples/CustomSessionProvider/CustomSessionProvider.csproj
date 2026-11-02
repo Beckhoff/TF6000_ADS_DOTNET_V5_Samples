@@ -3,7 +3,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <PropertyGroup>
-    <TargetFrameworks>net6.0;netstandard2.0;net8.0</TargetFrameworks>
+    <TargetFrameworks>net10.0;netstandard2.0</TargetFrameworks>
     <PackageId>Beckhoff.TwinCAT.Ads.CustomSessionProvider</PackageId>
     <Authors>Ralf Heitmann</Authors>
     <Description />
@@ -13,8 +13,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.ComponentModel.Composition" />
-    <PackageReference Include="Beckhoff.TwinCAT.Ads" Version="6.*" />
-    <PackageReference Include="Beckhoff.TwinCAT.Ads.Abstractions" Version="6.*" />
+    <PackageReference Include="Beckhoff.TwinCAT.Ads" Version="7.*" />
+    <PackageReference Include="Beckhoff.TwinCAT.Ads.Abstractions" Version="7.*" />
     <PackageReference Include="Nullable" Version="1.3.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>

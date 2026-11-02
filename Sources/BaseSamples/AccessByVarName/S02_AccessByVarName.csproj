@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>AccessByVarName</RootNamespace>
     <AssemblyName>AccessByVarName</AssemblyName>
-    <TargetFramework>net80</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Beckhoff.TwinCAT.Ads" Version="7.*" />

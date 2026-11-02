@@ -10,7 +10,7 @@
             "request": "launch",
             "preLaunchTask": "build",
             // If you have changed target frameworks, make sure to update the program path.
-            "program": "${workspaceFolder}/Sources/ServerSamples/AdsSymbolicServerSample/bin/Debug/net6.0/AdsSymbolicServerSample.dll",
+            "program": "${workspaceFolder}/Sources/ServerSamples/AdsSymbolicServerSample/bin/Debug/net10.0/AdsSymbolicServerSample.dll",
             "args": [],
             "cwd": "${workspaceFolder}/Sources/ServerSamples/AdsSymbolicServerSample",
             // For more information about the 'console' field, see https://aka.ms/VSCode-CS-LaunchJson-Console
@@ -26,7 +26,7 @@
             "request": "launch",
             "preLaunchTask": "build",
             // If you have changed target frameworks, make sure to update the program path.
-            "program": "${workspaceFolder}/Sources/AdsSecureSamples/AdsSecureConsoleApp/bin/Debug/net6.0/AdsSecureConsoleApp.dll",
+            "program": "${workspaceFolder}/Sources/AdsSecureSamples/AdsSecureConsoleApp/bin/Debug/net10.0/AdsSecureConsoleApp.dll",
             "args": [],
             "cwd": "${workspaceFolder}/Sources/AdsSecureSamples/AdsSecureConsoleApp",
             // For more information about the 'console' field, see https://aka.ms/VSCode-CS-LaunchJson-Console

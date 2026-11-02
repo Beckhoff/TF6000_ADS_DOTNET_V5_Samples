@@ -359,7 +359,7 @@ Tb3cOEnlLuwCqOJb3g==
             AdsState state = AdsState.Invalid;
             
             // Create AmsHeader
-            AmsHeader header = new AmsHeader(connection.TargetAddress, connection.LocalAddress, AdsCommandId.ReadState, AmsStateFlags.AdsCommand, 0, 0, 1);
+            AmsHeader header = new AmsHeader(connection.TargetAddress, connection.LocalAddress, (ushort)AdsCommandId.ReadState, AmsStateFlags.AdsCommand, 0, 0, 1);
 
             // Create the AmsCommand for ReadState (ReadState dosn't have data content)
             AmsCommand command = new AmsCommand(header, Array.Empty<byte>());

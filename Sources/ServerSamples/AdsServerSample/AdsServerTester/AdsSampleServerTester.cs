@@ -384,6 +384,7 @@ public partial class AdsSampleServerTester : Form, ILogger
     #endregion
 
 
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public uint ServerNotificationHandle
     {
         get { return _serverNotificationHandle; }

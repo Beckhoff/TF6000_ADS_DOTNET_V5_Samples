@@ -7,7 +7,7 @@ This demonstrates a scenario, where no full TwinCAT installation is available or
 
 ## Requirements
 
-- .NET 6.0 SDK
+- .NET 10.0 SDK
 - A Mqtt Broker that runs the AdsOverMqtt protocol
 - For this demo a device running a TwinCAT PLC and a counter symbol
 

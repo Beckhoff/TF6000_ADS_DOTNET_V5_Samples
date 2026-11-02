@@ -51,8 +51,8 @@ namespace TwinCAT.Ads.Cli
                 port = 48898;
             }
 
-            AmsConfiguration.RouterEndPoint = new IPEndPoint( ipEndpoint, port);
-            Logger.log($"AMS router endpoint set to: {AmsConfiguration.RouterEndPoint.ToString()}");
+            AmsConfiguration.RouterLoopbackEndPoint = new IPEndPoint( ipEndpoint, port);
+            Logger.log($"AMS router endpoint set to: {AmsConfiguration.RouterLoopbackEndPoint.ToString()}");
 
             using (AdsClient client = new AdsClient())
             {
