@@ -445,7 +445,7 @@ namespace S14_ReadWriteAnyType
             this.Controls.Add(this.GroupBox1);
             this.Name = "Form1";
             this.Text = "Sample14";
-            this.Closing += new System.ComponentModel.CancelEventHandler(this.Form1_Closing);
+            this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.Form1_Closing);
             this.Load += new System.EventHandler(this.Form1_Load);
             this.GroupBox3.ResumeLayout(false);
             this.GroupBox3.PerformLayout();
@@ -707,7 +707,7 @@ namespace S14_ReadWriteAnyType
             uint value = (uint)e.Value; // Marshalled value as .NET Type
         }
 
-        private void Form1_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        private void Form1_Closing(object sender, System.Windows.Forms.FormClosingEventArgs e)
 		{
 			adsClient.Dispose();
 		}

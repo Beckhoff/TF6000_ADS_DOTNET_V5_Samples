@@ -156,7 +156,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedToolWindow;
             this.Name = "AdsSampleServerTester";
             this.Text = "SampleAdsServer";
-            this.Closing += new System.ComponentModel.CancelEventHandler(this.AdsSampleServerTester_Closing);
+            this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.AdsSampleServerTester_Closing);
             this.ResumeLayout(false);
 
         }

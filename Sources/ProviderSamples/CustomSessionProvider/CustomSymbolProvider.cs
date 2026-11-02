@@ -6,6 +6,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using TwinCAT;
 using TwinCAT.Ads;
 using TwinCAT.TypeSystem;
@@ -86,7 +88,7 @@ namespace Beckhoff.CustomSymbolProvider
     public class CustomSymbolFactory : SymbolFactoryBase
     {
         public CustomSymbolFactory()
-            : base(false)
+            : base(false, null, null)
         {
         }
 
@@ -187,18 +189,21 @@ namespace Beckhoff.CustomSymbolProvider
     }
 
     [DebuggerDisplay("Name = { _name }, Size = {_byteSize}, Category = {_category}")]
-    public class CustomDataType : IDataType, IPrimitiveType, IBindable
+    public class CustomDataType : IDataType, IPrimitiveType, IBindable, IManagedMappableType
     {
         static int s_id = 1;
 
-        public CustomDataType(DataTypeCategory category, string name, int size, PrimitiveTypeFlags flags)
+        public CustomDataType(DataTypeCategory category, string name, int size, PrimitiveTypeFlags flags, Type? managedType = null)
         {
             _name = name;
             _byteSize = size;
             _id = s_id++;
             _category = category;
             _typeFlags = flags;
+            ManagedType = managedType;
         }
+
+        public Type? ManagedType { get; }
 
         PrimitiveTypeFlags _typeFlags;
 
@@ -312,8 +317,11 @@ namespace Beckhoff.CustomSymbolProvider
 
     public class CustomStringType : CustomDataType, IStringType
     {
+        // TwinCAT.Ads 7 marshals only fixed-size types: 511 Unicode chars + terminator = 1 KB
+        private const int ByteLength = 1024;
+
         public CustomStringType(string name)
-            : base(DataTypeCategory.String, name, -1, PrimitiveTypeFlags.System)
+            : base(DataTypeCategory.String, name, ByteLength, PrimitiveTypeFlags.System, typeof(string))
         {
         }
 
@@ -324,14 +332,14 @@ namespace Beckhoff.CustomSymbolProvider
 
         public bool IsFixedLength
         {
-            get { return false; }
+            get { return true; }
         }
 
         public int Length
         {
             get
             {
-                return -1; // this means dynamic length
+                return ByteLength / 2 - 1;
             }
         }
     }
@@ -365,6 +373,8 @@ namespace Beckhoff.CustomSymbolProvider
         {
             get { return false; }
         }
+
+        public bool HasStaticFields => false;
 
         public IMemberCollection Members
         {
@@ -416,6 +426,8 @@ namespace Beckhoff.CustomSymbolProvider
             type = null; // !!!
             this.typeName = typeName;
         }
+
+        public bool IsProperty => false;
 
         public DataTypeCategory Category
         {
@@ -757,16 +769,12 @@ namespace Beckhoff.CustomSymbolProvider
 
         public byte[] ReadRawValue()
         {
-            DateTimeOffset? readTime;
-            byte[] bytes = new byte[this.ByteSize];
-            int result = valueAccessor.TryReadRaw(this, bytes.AsMemory(), out readTime);
-            return bytes;
+            return valueAccessor.ReadRaw(this).Value.ToArray();
         }
 
         public Task<ResultReadRawAccess> ReadRawValueAsync(CancellationToken cancel)
         {
-            byte[] bytes = new byte[this.ByteSize];
-            return valueAccessor.ReadRawAsync(this, bytes.AsMemory(), cancel);
+            return valueAccessor.ReadRawAsync(this, cancel);
         }
 
         public void WriteRawValue(byte[] value)
@@ -1208,7 +1216,7 @@ namespace Beckhoff.CustomSymbolProvider
 
             if (dynamicObjects)
             {
-                valueFactory = new DynamicValueFactory(mode);
+                valueFactory = new DynamicValueFactory(ValueUpdateMode.Immediately, mode, true, null, null);
 
                 _symbolFactory = new TwinCAT.TypeSystem.DynamicSymbolFactory(new CustomSymbolFactory(), false);
                 IAccessorValue innerValueAccessor = new CustomValueAccessor(valueFactory, session);
@@ -1217,7 +1225,7 @@ namespace Beckhoff.CustomSymbolProvider
             }
             else
             {
-                valueFactory = new ValueFactory((mode));
+                valueFactory = new ValueFactory(mode, null, null);
                 _symbolFactory = new CustomSymbolFactory();
                 _valueAccessor = new CustomValueAccessor(valueFactory, session);
             }
@@ -1229,7 +1237,7 @@ namespace Beckhoff.CustomSymbolProvider
 
             CustomBinder _binder = new CustomBinder(_provider, _symbolFactory, true);
 
-            _factoryServices = new SymbolFactoryValueServices(_binder, _symbolFactory, _valueAccessor, session);
+            _factoryServices = new SymbolFactoryValueServices(_binder, _symbolFactory, _valueAccessor, session, null, null);
 
             _symbolFactory.Initialize(_factoryServices);
 
@@ -1276,8 +1284,8 @@ namespace Beckhoff.CustomSymbolProvider
         private DataTypeCollection CreateBuildInTypes()
         {
             DataTypeCollection buildInTypes = new DataTypeCollection();
-            CustomDataType boolean = new CustomDataType(DataTypeCategory.Primitive, "BuildInBool", 1, PrimitiveTypeFlags.Bool);
-            CustomDataType integer = new CustomDataType(DataTypeCategory.Primitive, "BuildInInt", 4, PrimitiveTypeFlags.Numeric);
+            CustomDataType boolean = new CustomDataType(DataTypeCategory.Primitive, "BuildInBool", 1, PrimitiveTypeFlags.Bool, typeof(bool));
+            CustomDataType integer = new CustomDataType(DataTypeCategory.Primitive, "BuildInInt", 4, PrimitiveTypeFlags.Numeric, typeof(int));
             CustomStringType stringType = new CustomStringType("BuildInString"); //  1KB  long
 
             buildInTypes.Add(boolean);
@@ -1320,7 +1328,12 @@ namespace Beckhoff.CustomSymbolProvider
         /// <seealso cref="Symbols"/>
         public Task<ResultSymbols> GetSymbolsAsync(CancellationToken cancel)
         {
-            return new Task<ResultSymbols>(() => new ResultSymbols(AdsErrorCode.NoError, _provider.Symbols));
+            return Task.FromResult(GetSymbols());
+        }
+
+        public ResultSymbols GetSymbols()
+        {
+            return new ResultSymbols(AdsErrorCode.NoError, _provider.Symbols);
         }
 
         /// <summary>
@@ -1333,7 +1346,12 @@ namespace Beckhoff.CustomSymbolProvider
         /// <seealso cref="DataTypes"/>
         public Task<ResultDataTypes> GetDataTypesAsync(CancellationToken cancel)
         {
-            return new Task<ResultDataTypes>(() => new ResultDataTypes(AdsErrorCode.NoError, _provider.DataTypes));
+            return Task.FromResult(GetDataTypes());
+        }
+
+        public ResultDataTypes GetDataTypes()
+        {
+            return new ResultDataTypes(AdsErrorCode.NoError, _provider.DataTypes);
         }
 
         ///// <summary>
@@ -1487,7 +1505,7 @@ namespace Beckhoff.CustomSymbolProvider
             get { return _provider.Symbols; }
         }
 
-        public IDynamicSymbolsCollection SymbolsDynamic
+        public IDynamicSymbolsEnumerable SymbolsDynamic
         {
             get
             {
@@ -1599,7 +1617,12 @@ namespace Beckhoff.CustomSymbolProvider
         /// <seealso cref="P:TwinCAT.TypeSystem.ISymbolServer.Symbols" />
         public Task<ResultSymbols> GetSymbolsAsync(CancellationToken cancel)
         {
-            return Task.FromResult(ResultSymbols.CreateSuccess(_symbols.AsReadOnly()));
+            return Task.FromResult(GetSymbols());
+        }
+
+        public ResultSymbols GetSymbols()
+        {
+            return ResultSymbols.CreateSuccess(_symbols.AsReadOnly());
         }
 
         /// <summary>
@@ -1622,7 +1645,12 @@ namespace Beckhoff.CustomSymbolProvider
         /// <seealso cref="P:TwinCAT.TypeSystem.ISymbolServer.DataTypes" />
         public Task<ResultDataTypes> GetDataTypesAsync(CancellationToken cancel)
         {
-            return Task.FromResult(ResultDataTypes.CreateSuccess(this.DataTypes));
+            return Task.FromResult(GetDataTypes());
+        }
+
+        public ResultDataTypes GetDataTypes()
+        {
+            return ResultDataTypes.CreateSuccess(this.DataTypes);
         }
 
         /// <summary>
@@ -1709,7 +1737,17 @@ namespace Beckhoff.CustomSymbolProvider
             set { _timeout = value; }
         }
 
-        public Encoding DefaultValueEncoding => Encoding.Default;
+        public Encoding DefaultValueEncoding { get; set; } = Encoding.Default;
+
+        public Encoding SymbolEncoding { get; set; } = Encoding.Default;
+
+        public ILoggerFactory? LoggerFactory => null;
+
+        public ILogger? Logger => null;
+
+        public IConfiguration? Configuration => null;
+
+        public AccessCapabilities Capabilities { get; set; } = CustomSessionSettings.DefaultCapabilities;
 
         public void Close()
         {
@@ -1746,6 +1784,22 @@ namespace Beckhoff.CustomSymbolProvider
                 return true;
             }
             return false;
+        }
+
+        public Task<bool> ConnectAsync(CancellationToken cancel)
+        {
+            return Task.FromResult(Connect());
+        }
+
+        public Task ConnectAndWaitAsync(CancellationToken cancel)
+        {
+            Connect();
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> DisconnectAsync(CancellationToken cancel)
+        {
+            return Task.FromResult(Disconnect());
         }
     }
 
@@ -1843,6 +1897,16 @@ namespace Beckhoff.CustomSymbolProvider
                 return new ResultSymbols(AdsErrorCode.InternalError, null);
         }
 
+        public ResultSymbols GetSymbols()
+        {
+            return _loader.GetSymbols();
+        }
+
+        public ResultDataTypes GetDataTypes()
+        {
+            return _loader.GetDataTypes();
+        }
+
         public void ResetCachedSymbolicData()
         {
             throw new NotImplementedException();
@@ -1895,7 +1959,7 @@ namespace Beckhoff.CustomSymbolProvider
         private CustomSessionSettings _settings = CustomSessionSettings.Default;
 
         public CustomSession(string whateverAddress, CustomSessionSettings? settings)
-            : base(CustomSessionProvider.Self)
+            : base(CustomSessionProvider.Self, settings ?? CustomSessionSettings.Default)
         {
             _address = whateverAddress;
 
@@ -1914,7 +1978,7 @@ namespace Beckhoff.CustomSymbolProvider
         {
             if (!reconnect)
             {
-                Connection = new CustomConnection(this, _address);
+                connection = new CustomConnection(this, _address);
             }
             return base.OnConnect(reconnect);
         }
@@ -1955,6 +2019,10 @@ namespace Beckhoff.CustomSymbolProvider
         {
             get { return new CustomSessionSettings(false); }
         }
+
+        internal const AccessCapabilities DefaultCapabilities = AccessCapabilities.DataTypeSupport | AccessCapabilities.SymbolBrowsing | AccessCapabilities.ValueRead;
+
+        public AccessCapabilities Capabilities { get; set; } = DefaultCapabilities;
     }
 
     [Export(typeof(ISessionProvider))]
@@ -1979,10 +2047,12 @@ namespace Beckhoff.CustomSymbolProvider
         /// </summary>
         /// <param name="address">The address.</param>
         /// <param name="settings">The communicationSettings.</param>
+        /// <param name="configuration">The configuration (unused by this provider).</param>
+        /// <param name="loggerFactory">The logger factory (unused by this provider).</param>
         /// <returns>S.</returns>
-        public override CustomSession Create(string address, CustomSessionSettings? settings)
+        public override CustomSession Create(string address, CustomSessionSettings? settings, IConfiguration? configuration, ILoggerFactory? loggerFactory)
         {
-            return new CustomSession(address, (CustomSessionSettings?)settings);
+            return new CustomSession(address, settings);
         }
 
         /// <summary>
@@ -2029,10 +2099,19 @@ namespace Beckhoff.CustomSymbolProvider
         /// </summary>
         /// <param name="arrayInstance">The array instance.</param>
         /// <param name="indices">The indices specify which element to read.</param>
-        /// <param name="destination">The destination / value memory.</param>
-        /// <param name="timeStamp">The read time snapshot</param>
-        /// <returns>Error code. 0 represents succeed.</returns>
-        public override int TryReadArrayElementRaw(IArrayInstance arrayInstance, int[] indices, Memory<byte> source, out DateTimeOffset? timeStamp)
+        /// <returns>The element value and error code. 0 represents succeed.</returns>
+        public override ResultReadRawAccess ReadArrayElementRaw(IArrayInstance arrayInstance, int[] indices)
+        {
+            byte[] buffer = new byte[arrayInstance.ElementType!.ByteSize];
+            int errorCode = fillArrayElementRaw(arrayInstance, indices, buffer, out DateTimeOffset? time);
+
+            if (errorCode == 0)
+                return new ResultReadRawAccess(buffer, errorCode, time!.Value, 0);
+            else
+                return new ResultReadRawAccess(errorCode, 0);
+        }
+
+        private int fillArrayElementRaw(IArrayInstance arrayInstance, int[] indices, Memory<byte> source, out DateTimeOffset? timeStamp)
         {
             timeStamp = DateTimeOffset.Now;
 
@@ -2066,26 +2145,25 @@ namespace Beckhoff.CustomSymbolProvider
         /// </summary>
         /// <param name="arrayInstance">The array instance.</param>
         /// <param name="indices">The indices of the element</param>
-        /// <param name="destination">Memory location for the value.</param>
         /// <param name="cancel">The cancellation token.</param>
         /// <returns>An asynchronous task that represents the 'ReadArrayElementRaw' operation. The result of the operation is represented by the type <see cref="T:TwinCAT.ValueAccess.ResultReadRawAccess" />.</returns>
-        public override Task<ResultReadRawAccess> ReadArrayElementRawAsync(IArrayInstance arrayInstance, int[] indices, Memory<byte> destination, CancellationToken cancel)
+        public override Task<ResultReadRawAccess> ReadArrayElementRawAsync(IArrayInstance arrayInstance, int[] indices, CancellationToken cancel)
         {
-            Func<ResultReadRawAccess> func = () =>
-            {
-                DateTimeOffset? time;
-                int errorCode = TryReadArrayElementRaw(arrayInstance, indices, destination, out time);
-
-                if (errorCode == 0)
-                    return new ResultReadRawAccess(destination, errorCode, time!.Value, 0);
-                else
-                    return ResultReadRawAccess.Empty;
-            };
-
-            return Task.Run<ResultReadRawAccess>(func, cancel);
+            return Task.Run(() => ReadArrayElementRaw(arrayInstance, indices), cancel);
         }
 
-        public override int TryReadRaw(ISymbol symbol, Memory<byte> va, out DateTimeOffset? utcReadTime)
+        public override ResultReadRawAccess ReadRaw(ISymbol symbol)
+        {
+            byte[] buffer = new byte[symbol.ByteSize];
+            int errorCode = fillRaw(symbol, buffer, out DateTimeOffset? time);
+
+            if (errorCode == 0)
+                return new ResultReadRawAccess(buffer, errorCode, time!.Value, 0);
+            else
+                return new ResultReadRawAccess(errorCode, 0);
+        }
+
+        private int fillRaw(ISymbol symbol, Memory<byte> va, out DateTimeOffset? utcReadTime)
         {
             //TODO: this method has a async copy
             utcReadTime = DateTimeOffset.Now;
@@ -2167,29 +2245,16 @@ namespace Beckhoff.CustomSymbolProvider
                 foreach (int[] indices in iter)
                 {
                     DateTimeOffset? time;
-                    TryReadArrayElementRaw(instance, indices, va.Slice(currentIndex, elementSize), out time);
+                    fillArrayElementRaw(instance, indices, va.Slice(currentIndex, elementSize), out time);
                     currentIndex += elementSize;
                 }
             }
             return 0;
         }
 
-        public override Task<ResultReadRawAccess> ReadRawAsync(ISymbol symbolInstance, Memory<byte> value, CancellationToken cancel)
+        public override Task<ResultReadRawAccess> ReadRawAsync(ISymbol symbolInstance, CancellationToken cancel)
         {
-            //ReadValueResult result = null;
-
-            Func<ResultReadRawAccess> func = () =>
-            {
-                DateTimeOffset? time;
-                int errorCode = TryReadRaw(symbolInstance, value, out time);
-
-                if (errorCode == 0)
-                    return new ResultReadRawAccess(value, errorCode, time!.Value, 0);
-                else
-                    return ResultReadRawAccess.Empty;
-            };
-
-            return Task.Run<ResultReadRawAccess>(func, cancel);
+            return Task.Run(() => ReadRaw(symbolInstance), cancel);
         }
 
         public override int TryWriteArrayElementRaw(IArrayInstance arrayInstance, int[] indices, ReadOnlyMemory<byte> source, out DateTimeOffset? utcWriteTime)
@@ -2207,7 +2272,17 @@ namespace Beckhoff.CustomSymbolProvider
             throw new NotImplementedException();
         }
 
+        public override int TryWriteRaw(ISymbol symbolInstance, ReadOnlyMemory<byte> value, IDictionary<ISymbol, ReadOnlyMemory<byte>>? staticValue, out DateTimeOffset? utcWriteTime)
+        {
+            throw new NotImplementedException();
+        }
+
         public override Task<ResultWriteAccess> WriteRawAsync(ISymbol symbolInstance, ReadOnlyMemory<byte> value, CancellationToken cancel)
+        {
+            throw new NotImplementedException();
+        }
+
+        public override Task<ResultWriteAccess> WriteRawAsync(ISymbol symbolInstance, ReadOnlyMemory<byte> value, IDictionary<ISymbol, ReadOnlyMemory<byte>>? staticValue, CancellationToken cancel)
         {
             throw new NotImplementedException();
         }

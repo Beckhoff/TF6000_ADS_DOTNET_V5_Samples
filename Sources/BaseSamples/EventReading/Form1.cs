@@ -257,7 +257,7 @@ namespace S03_EventReading
             this.Controls.Add(this.label10);
             this.Name = "Form1";
             this.Text = "Form1";
-            this.Closing += new System.ComponentModel.CancelEventHandler(this.Form1_Closing);
+            this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.Form1_Closing);
             this.Load += new System.EventHandler(this.Form1_Load);
             this.ResumeLayout(false);
             this.PerformLayout();
@@ -525,7 +525,7 @@ namespace S03_EventReading
             this.Invoke(new Action(() => textBox.Text = text));
 		}
 
-        private void Form1_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        private void Form1_Closing(object sender, System.Windows.Forms.FormClosingEventArgs e)
 		{
 			try
 			{

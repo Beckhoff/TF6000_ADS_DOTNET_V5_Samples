@@ -108,7 +108,7 @@ public partial class AdsSampleServerTester : Form, ILogger
         }
     }
 
-    void AdsSampleServerTester_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+    void AdsSampleServerTester_Closing(object sender, System.Windows.Forms.FormClosingEventArgs e)
     {
         try
         {

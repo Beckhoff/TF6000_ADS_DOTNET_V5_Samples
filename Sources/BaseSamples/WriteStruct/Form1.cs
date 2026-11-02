@@ -189,7 +189,7 @@ namespace S13_WriteStruct
             this.Controls.Add(this.groupBox1);
             this.Name = "Form1";
             this.Text = "Sample13";
-            this.Closing += new System.ComponentModel.CancelEventHandler(this.Form1_Closing);
+            this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.Form1_Closing);
             this.Load += new System.EventHandler(this.Form1_Load);
             this.groupBox1.ResumeLayout(false);
             this.groupBox1.PerformLayout();
@@ -248,7 +248,7 @@ namespace S13_WriteStruct
 			}
 		}
 
-		private void Form1_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+		private void Form1_Closing(object sender, System.Windows.Forms.FormClosingEventArgs e)
 		{
 			//Resourcen wieder freigeben
 			try

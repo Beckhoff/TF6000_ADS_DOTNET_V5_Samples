@@ -98,7 +98,7 @@ namespace S01_ReadWriteFlag
             this.Controls.Add(this.textBox1);
             this.Name = "Form1";
             this.Text = "Sample01";
-            this.Closing += new System.ComponentModel.CancelEventHandler(this.Form1_Closing);
+            this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.Form1_Closing);
             this.Load += new System.EventHandler(this.Form1_Load);
             this.ResumeLayout(false);
             this.PerformLayout();
@@ -124,7 +124,7 @@ namespace S01_ReadWriteFlag
 			}
 		}
 
-		private void Form1_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+		private void Form1_Closing(object sender, System.Windows.Forms.FormClosingEventArgs e)
 		{
 			adsClient.Dispose();
 		}		
