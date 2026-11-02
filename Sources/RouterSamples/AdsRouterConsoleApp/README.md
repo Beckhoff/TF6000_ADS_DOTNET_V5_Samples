@@ -18,15 +18,16 @@ The preferred way to configure the system is with standard Configuration provide
 .NET Core / ASP .NET Core infrastructure.
 
 See further information:
-https://docs.microsoft.com/en-us/aspnet/core/fundamentals/configuration/?view=aspnetcore-3.1
+https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration
 
-This enables common options for application configuration that can be used 'out-of-the-box':
+The application uses `Host.CreateDefaultBuilder` (see [Program.cs](./src/Program.cs)), so the following sources are active 'out-of-the-box' (later sources override earlier ones):
 
-- Via the file appsettings.json
-- With the StaticRoutesConfigurationProvider (StaticRoutes.xml)
-- Using Environment Variables.
+- The file `appsettings.json` (the sample file is named `appSettings.json`, so it is found only on case-insensitive file systems like Windows)
+- Environment variables without prefix (e.g. `AmsRouter__NetId`)
 - Command line arguments
-- etc.
+- Environment variables with the prefix `ENV_` (e.g. `ENV_AmsRouter__NetId`), added in `ConfigureAppConfiguration`
+
+The StaticRoutesConfigurationProvider (StaticRoutes.xml) is available as well, but must be activated by uncommenting `config.AddStaticRoutesXmlConfiguration()` in [Program.cs](./src/Program.cs).
 
 The configuration has to be loaded during application startup and is placed into the **'Beckhoff.TwinCAT.Ads.AdsRouterConsole'** application via dependency injection and
 must contain the following information:
@@ -60,7 +61,7 @@ Example for a valid 'appSettings.json' file (please change the Addresses for you
         "Address": "192.168.1.22",
         "NetId": "192.168.1.22.1.1",
         "Type": "TCP_IP"
-      },
+      }
     ]
   },
   "Logging": {
@@ -95,51 +96,59 @@ An example of the local "StaticRoutes.xml" is given here:
 ```
 
 This file must be edited to configure the ADS Router. It is not reloaded during the runtime of the **'Beckhoff.TwinCAT.Ads.AdsRouterConsole'** application.
+To use it, uncomment `config.AddStaticRoutesXmlConfiguration()` in [Program.cs](./src/Program.cs).
 
 ### Configuration by Environment Variables
 Alternatively, the configuration can also be set via Environment variables.
+The hierarchy separator is `__` (double underscore). The `ENV_` prefix is optional, but prefixed variables take precedence over all other sources.
 
 ```Powershell
-PS> $env:AmsRouter:Name = 'MyLocalSystem'
-PS> $env:AmsRouter:NetId = '192.168.1.20.1.1'
-PS> $env:AmsRouter:TcpPort = 48898
-PS> $env:AmsRouter:RemoteConnections:0:Name = 'RemoteSystem1'
-PS> $env:AmsRouter:RemoteConnections:0:Address = 'RemoteSystem1'
-PS> $env:AmsRouter:RemoteConnections:0:NetId = '192.168.1.21.1.1'
-PS> $env:AmsRouter:RemoteConnections:1:Name = 'RemoteSystem2'
-PS> $env:AmsRouter:RemoteConnections:1:Address = '192.168.1.22'
-PS> $env:AmsRouter:RemoteConnections:1:NetId = '192.168.1.22.1.1'
-PS> $env:AmsRouter:Logging:LogLevel:Default = 'Warning'
+PS> $env:ENV_AmsRouter__Name = 'MyLocalSystem'
+PS> $env:ENV_AmsRouter__NetId = '192.168.1.20.1.1'
+PS> $env:ENV_AmsRouter__TcpPort = 48898
+PS> $env:ENV_AmsRouter__RemoteConnections__0__Name = 'RemoteSystem1'
+PS> $env:ENV_AmsRouter__RemoteConnections__0__Address = 'RemoteSystem1'
+PS> $env:ENV_AmsRouter__RemoteConnections__0__NetId = '192.168.1.21.1.1'
+PS> $env:ENV_AmsRouter__RemoteConnections__1__Name = 'RemoteSystem2'
+PS> $env:ENV_AmsRouter__RemoteConnections__1__Address = '192.168.1.22'
+PS> $env:ENV_AmsRouter__RemoteConnections__1__NetId = '192.168.1.22.1.1'
+PS> $env:ENV_Logging__LogLevel__Default = 'Warning'
 ```
 
 ```Powershell
-PS> dir env: | where Name -like AmsRouter* | format-table -AutoSize
+PS> dir env: | where Name -like ENV_* | format-table -AutoSize
 
-Name                                  Value
-----                                  -----
-AmsRouter:Name                        MyLocalSystem
-AmsRouter:NetId                       192.168.1.20.1.1
-AmsRouter:TcpPort                     48898
-AmsRouter:RemoteConnections:0:Name    RemoteSystem1
-AmsRouter:RemoteConnections:0:Address RemoteSystem1
-AmsRouter:RemoteConnections:0:NetId   192.168.1.21.1.1
-AmsRouter:RemoteConnections:1:Name    RemoteSystem2
-AmsRouter:RemoteConnections:1:Address 192.168.1.22
-AmsRouter:RemoteConnections:1:NetId   192.168.1.22.1.1
-AmsRouter:Logging:LogLevel:Default    Warning
+Name                                          Value
+----                                          -----
+ENV_AmsRouter__Name                           MyLocalSystem
+ENV_AmsRouter__NetId                          192.168.1.20.1.1
+ENV_AmsRouter__TcpPort                        48898
+ENV_AmsRouter__RemoteConnections__0__Name     RemoteSystem1
+ENV_AmsRouter__RemoteConnections__0__Address  RemoteSystem1
+ENV_AmsRouter__RemoteConnections__0__NetId    192.168.1.21.1.1
+ENV_AmsRouter__RemoteConnections__1__Name     RemoteSystem2
+ENV_AmsRouter__RemoteConnections__1__Address  192.168.1.22
+ENV_AmsRouter__RemoteConnections__1__NetId    192.168.1.22.1.1
+ENV_Logging__LogLevel__Default                Warning
 ```
+
+The files [settings-host-network.env](./src/settings-host-network.env), [settings-bridged-network.env](./src/settings-bridged-network.env) and [env.txt](./env.txt) contain complete examples for container deployments.
 
 ## First Steps
 
-### Running as .NET Core or .NET Standard application
+### Running from source
 ```Shell
-dotnet run .\TwinCAT.Ads.AdsRouterConsole.dll
+dotnet run --project ./src/AdsRouterConsoleApp.csproj
 ```
 
-### Running as Full Framework Application
+### Running the published application
 ```Shell
-TwinCAT.Ads.AdsRouterConsole.exe
+dotnet publish ./src/AdsRouterConsoleApp.csproj -c Release -o ./publish
+dotnet ./publish/AdsRouterConsoleApp.dll
 ```
+
+### Running as container
+See [run-as-docker-container.md](./docs/run-as-docker-container.md).
 
 ### Testing
 The Sample Application instantiates AdsServers beneath the Routers:

@@ -22,7 +22,7 @@
             "type": "process",
             "args": [
                 "publish",
-                "${workspaceFolder}/TwinCAT.Ads.AdsRouterConsole.csproj",
+                "${workspaceFolder}/src/AdsRouterConsoleApp.csproj",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary"
             ],
@@ -35,7 +35,8 @@
             "args": [
                 "watch",
                 "run",
-                "${workspaceFolder}/TwinCAT.Ads.AdsRouterConsole.csproj",
+                "--project",
+                "${workspaceFolder}/src/AdsRouterConsoleApp.csproj",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary"
             ],
@@ -66,7 +67,7 @@
             ],
             "dockerBuild": {
                 "tag": "adsrouterconsoleapp:latest",
-                "dockerfile": "${workspaceFolder}/src/Dockerfile",
+                "dockerfile": "${workspaceFolder}/Dockerfile",
                 "context": "${workspaceFolder}",
                 "pull": true
             },

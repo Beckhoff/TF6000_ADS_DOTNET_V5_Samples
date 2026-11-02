@@ -1,3 +1,5 @@
+# Router Samples
+
 Along with the deployment of the application where the TcpRouter is implemented, a valid Router / ADS configuration must be placed to specify
 the Local Net ID, the name and the default port of the Router system.
 
@@ -5,9 +7,9 @@ The preferred way to configure the system is with standard Configuration provide
 .NET Core / ASP .NET Core infrastructure.
 
 For more information how to implement and deploy your own Router please have a look at:
-[RouterSamples](https://github.com/Beckhoff/TF6000_ADS_DOTNET_V5_Samples/tree/main/Sources/RouterSamples)
-[DockerSamples](https://github.com/Beckhoff/TF6000_ADS_DOTNET_V5_Samples/tree/main/Sources/DockerSamples)
-[Microsoft]https://docs.microsoft.com/en-us/aspnet/core/fundamentals/configuration/?view=aspnetcore-3.1
+- [RouterSamples](https://github.com/Beckhoff/TF6000_ADS_DOTNET_V5_Samples/tree/main/Sources/RouterSamples)
+- [DockerSamples](https://github.com/Beckhoff/TF6000_ADS_DOTNET_V5_Samples/tree/main/Sources/DockerSamples)
+- [Configuration in .NET](https://learn.microsoft.com/en-us/dotnet/core/extensions/configuration)
 
 This enables common options for application configuration that can be used 'out-of-the-box':
 
@@ -49,7 +51,7 @@ Example for a valid 'appSettings.json' file (please change the Addresses for you
         "Address": "192.168.1.22",
         "NetId": "192.168.1.22.1.1",
         "Type": "TCP_IP"
-      },
+      }
     ]
   },
   "Logging": {
@@ -90,7 +92,7 @@ An example of the local "StaticRoutes.xml" is given here:
       <Name>RemoteSystem2</Name>
       <Address>192.168.1.22</Address> <!-- IPAddress -->
       <!--<Address>RemoteSystem2</Address>  --> <!--HostName -->
-      <NetId>192.168.1.21.1.1</NetId>
+      <NetId>192.168.1.22.1.1</NetId>
       <Type>TCP_IP</Type>
     </Route>
   </RemoteConnections>
@@ -98,33 +100,34 @@ An example of the local "StaticRoutes.xml" is given here:
 ```
 
 Alternatively, the configuration can also be set via Environment variables.
+The hierarchy separator is `__` (double underscore), which works on all platforms (Windows, Linux, containers).
+If the application registers a prefix (e.g. `config.AddEnvironmentVariables("ENV_")`), the prefix must be prepended to every variable.
 
 ```Powershell
-PS> $env:AmsRouter:Name = 'MyLocalSystem'
-PS> $env:AmsRouter:NetId = '192.168.1.20.1.1'
-PS> $env:AmsRouter:TcpPort = 48898
-PS> $env:AmsRouter:RemoteConnections:0:Name = 'RemoteSystem1'
-PS> $env:AmsRouter:RemoteConnections:0:Address = 'RemoteSystem1'
-PS> $env:AmsRouter:RemoteConnections:0:NetId = '192.168.1.21.1.1'
-PS> $env:AmsRouter:RemoteConnections:1:Name = 'RemoteSystem2'
-PS> $env:AmsRouter:RemoteConnections:1:Address = '192.168.1.22'
-PS> $env:AmsRouter:RemoteConnections:1:NetId = '192.168.1.22.1.1'
-PS> $env:AmsRouter:Logging:LogLevel:Default = 'Information'
+PS> $env:AmsRouter__Name = 'MyLocalSystem'
+PS> $env:AmsRouter__NetId = '192.168.1.20.1.1'
+PS> $env:AmsRouter__TcpPort = 48898
+PS> $env:AmsRouter__RemoteConnections__0__Name = 'RemoteSystem1'
+PS> $env:AmsRouter__RemoteConnections__0__Address = 'RemoteSystem1'
+PS> $env:AmsRouter__RemoteConnections__0__NetId = '192.168.1.21.1.1'
+PS> $env:AmsRouter__RemoteConnections__1__Name = 'RemoteSystem2'
+PS> $env:AmsRouter__RemoteConnections__1__Address = '192.168.1.22'
+PS> $env:AmsRouter__RemoteConnections__1__NetId = '192.168.1.22.1.1'
+PS> $env:Logging__LogLevel__Default = 'Information'
 ```
 
 ```Powershell
 PS> dir env: | where Name -like AmsRouter* | format-table -AutoSize
 
-Name                                  Value
-----                                  -----
-AmsRouter:Name                        MyLocalSystem
-AmsRouter:NetId                       192.168.1.20.1.1
-AmsRouter:TcpPort                     48898
-AmsRouter:RemoteConnections:0:Name    RemoteSystem1
-AmsRouter:RemoteConnections:0:Address RemoteSystem1
-AmsRouter:RemoteConnections:0:NetId   192.168.1.21.1.1
-AmsRouter:RemoteConnections:1:Name    RemoteSystem2
-AmsRouter:RemoteConnections:1:Address 192.168.1.22
-AmsRouter:RemoteConnections:1:NetId   192.168.1.22.1.1
-AmsRouter:Logging:LogLevel:Default    Information
+Name                                      Value
+----                                      -----
+AmsRouter__Name                           MyLocalSystem
+AmsRouter__NetId                          192.168.1.20.1.1
+AmsRouter__TcpPort                        48898
+AmsRouter__RemoteConnections__0__Name     RemoteSystem1
+AmsRouter__RemoteConnections__0__Address  RemoteSystem1
+AmsRouter__RemoteConnections__0__NetId    192.168.1.21.1.1
+AmsRouter__RemoteConnections__1__Name     RemoteSystem2
+AmsRouter__RemoteConnections__1__Address  192.168.1.22
+AmsRouter__RemoteConnections__1__NetId    192.168.1.22.1.1
 ```

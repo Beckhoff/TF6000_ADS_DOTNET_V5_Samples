@@ -1,32 +1,32 @@
 ﻿# Using of the AdsServerSample
-The AdsServerSample Solution contains two different projects. Both are implemented as .net50 Application
+The AdsServerSample Solution contains two different projects.
 ## AdsServerConsoleApp
 This is a simple Console Application that Implements two AdsServers side-by-side in one Console Application. The target framework is net10.0
-The console application starts two local AdsServers on Port 30000, and 30001. If started, an ADSClient can connect to theses ports (e.g. the **TcXaeMgmt** Powershell console as described below.)
+The console application starts two local AdsServers on AmsPort 26000 and 26001 (see [Worker.cs](./AdsServerConsoleApp/Worker.cs)). If started, an ADSClient can connect to theses ports (e.g. the **TcXaeMgmt** Powershell console as described below.)
 ![AdsServerConsleApp](./AdsServerConsoleApp.png)
 
 ```powershell
-PS> test-adsroute -netId 172.17.60.167.1.1 -port 0x8000
+PS> test-adsroute -netId 172.17.60.167.1.1 -port 26000
 
 Name                 Address           Port   Latency Result
                                                (ms)
 ----                 -------           ----   ------- ------
-CX_1234              172.17.60.167.1.1 32768  25      Ok
+CX_1234              172.17.60.167.1.1 26000  25      Ok
 
-PS> test-adsroute -netId 172.17.60.167.1.1 -port 0x8001
+PS> test-adsroute -netId 172.17.60.167.1.1 -port 26001
 
 Name                 Address           Port   Latency Result
                                                (ms)
 ----                 -------           ----   ------- ------
-CX_1234              172.17.60.167.1.1 32769  31      Ok
+CX_1234              172.17.60.167.1.1 26001  31      Ok
 ```
 
 ## AdsServerTester
-A little GUI application (Windows Forms) including a server to teach the AdsServer behaviour. The target framework is .NET5.0-Windows.
+A little GUI application (Windows Forms) including a server to teach the AdsServer behaviour. The target framework is net10.0-windows.
 
-The directory SampleServer contains Visual Studio projects with a sample implementation of an ADS server.
+The directory AdsServerTester contains the project with a sample implementation of an ADS server.
 
-Open the solution file Test.AdsServerClr4.sln for the .NET 4 platform. The class AdsSampleServer implements a simple ADS server that is connected with a simple GUI.
+Open the solution file AdsServerSample.sln. The class AdsSampleServer implements a simple ADS server that is connected with a simple GUI.
 Build and start the sample application.
 The sample server can be controlled via the following GUI:
 
@@ -34,7 +34,7 @@ The sample server can be controlled via the following GUI:
 
 The first two buttons on the left control the connectivity of the server:
 
-The Connect button connects the server to the fixed ADS port 27000. When the server is successfully connected, it is ready to answer ADS requests.
+The Connect button connects the server to the fixed ADS port 25000. When the server is successfully connected, it is ready to answer ADS requests.
 The Disconnect button disconnects the server an releases its ADS port.
 The following buttons send ADS requests from the server. In this sample the server sends requests to itself. The requests are used to show how incoming responses can by handled in the overwritten confirmation methods of the server.
 
@@ -83,18 +83,18 @@ PS> get-module TcXaeMgmt -listAvailable
 ## Testing the custom Ads Server in **AdsServerConsoleApp**
 ### Testing the AdsServer
 ```powershell
-test-adsroute -netId 172.17.60.167.1.1 -port 0x8000
+test-adsroute -netId 172.17.60.167.1.1 -port 26000
 
 Name                 Address           Port   Latency Result
                                                (ms)
 ----                 -------           ----   ------- ------
-CX_1234              172.17.60.167.1.1 32768  18      Ok
+CX_1234              172.17.60.167.1.1 26000  18      Ok
 ```
 ### Getting AdsState
 ```powershell
- get-adsstate -netId 172.17.60.167.1.1 -port 0x8000
+ get-adsstate -netId 172.17.60.167.1.1 -port 26000
 
 Name    State OK   Time (ms) Address
 ----    ----- --   --------- -------
-CX_1234 Run   True 23        172.17.60.167.1.1:32768
+CX_1234 Run   True 23        172.17.60.167.1.1:26000
 ```

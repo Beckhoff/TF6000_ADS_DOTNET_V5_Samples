@@ -28,11 +28,12 @@ AmsConfiguration:LoopbackPort=48898
 ```
 
 To point the `ads-cli-client` application to an `AdsRouterConsoleApp` instance you can pass suitable values via the `--env <key>=<value>` option of the `docker run` command.
-For instance:
+For instance, with the router running in the user-defined network `ads-network` as described in [run-as-docker-container.md](../../RouterSamples/AdsRouterConsoleApp/docs/run-as-docker-container.md):
 
 ```
 docker run -it --rm \
---env "AmsConfiguration:LoopbackAddress=172.17.0.2" \ 
+--network ads-network \
+--env "AmsConfiguration:LoopbackAddress=172.18.0.10" \
 --env "AmsConfiguration:LoopbackPort=48900" \
 ads-cli-client -v 5.76.88.215.1.1 'INT' 'MAIN.counter' '16'
 ```

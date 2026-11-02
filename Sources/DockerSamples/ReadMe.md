@@ -10,7 +10,7 @@ Both examples show the parametrization/configuration that is important to run Ad
 
 ## Requirements
 - Linux Distribution
-- .NET SDK 6.0 or later
+- .NET SDK 10.0 (only needed to build/debug outside of Docker)
 - Docker
 
 This sample was developed and tested with Ubuntu on WSL (Windows Subsystem for Linux,
@@ -69,14 +69,14 @@ AmsRouter__LoopbackPort=48900
 AmsRouter__LoopbackExternalSubnet=192.168.20.0/24
 ```
 
-see [settings-bridged-network.env](.\settings-bridged-network.env).
+see [config-routerconsole.env](./config-routerconsole.env).
 
 E.g in the docker-compose.routerconsole.yml
 
 ```yaml
 services:
   router:
-    env_file: "settings-bridged-network.env"
+    env_file: "config-routerconsole.env"
 ```
 The (docker) container services are implemented in C# projects (ConsoleApplication) located in the subfolders ./AdsServer and ./AdsClient and are implemented that way, that they read these environment variables during application startup and converts them to an 'IConfiguration' instance. The 'PwshClient' docker container acts equally to communicate via the changed loopback ports.
 
@@ -121,7 +121,7 @@ This shows that the client and the pwsh client are communication successfully vi
 
 Optionally attach to the pwsh console and communicate with router/server
 ```bash
-docker exec -it clientwithrouterconsole-pwshclient-1 pwsh
+docker exec -it routerconsolesample-pwshclient-1 pwsh
 ```
 The code that is executed during startup in the pwsh client:
 [init.ps1](./PwshClient/init.ps1)
@@ -158,6 +158,7 @@ docker compose -f docker-compose.routerconsole.yml down
 This is only for reference documentation here. Use the docker compose up/down above for standard needs.
 
 ##### Build
+Run from the `DockerSamples` folder (build context `.`):
 ```bash
 docker build -t adsrouter --no-cache --target=final --file ./AdsRouterConsole/Dockerfile .
 docker build -t adsserver --no-cache --target=final --file ./AdsServer/Dockerfile .
@@ -165,20 +166,26 @@ docker build -t adsclient --no-cache --target=final --file ./AdsClient/Dockerfil
 docker build -t pwshclient --no-cache --target=final --file ./PwshClient/Dockerfile .
 ```
 
+##### Create the network
+The fixed IP addresses from `config-routerconsole.env` require a user-defined network (Docker rejects `--ip` on the default `bridge` network):
+```bash
+docker network create --subnet 192.168.20.0/24 --gateway 192.168.20.1 twincatads
+```
+
 ##### Run Interactively:
 ```bash
-docker run -it --rm --name router --env-file="settings-bridged-network.env" --network bridge adsrouter
-docker run -it --rm --name server --env-file="settings-bridged-network.env" --network bridge adsserver
-docker run -it --rm --name client --env-file="settings-bridged-network.env" --network bridge adsclient
-docker run -it --rm --name adsClient --env-file="settings-bridged-network.env" --network bridge pwshClient
+docker run -it --rm --name router --env-file="config-routerconsole.env" --network twincatads --ip 192.168.20.2 adsrouter
+docker run -it --rm --name server --env-file="config-routerconsole.env" --network twincatads --ip 192.168.20.3 adsserver
+docker run -it --rm --name client --env-file="config-routerconsole.env" --network twincatads --ip 192.168.20.4 adsclient
+docker run -it --rm --name pwshclient --env-file="config-routerconsole.env" --network twincatads --ip 192.168.20.5 pwshclient
 ```
 
 ##### Run Non-interactive:
 ```bash
-docker run -d --rm --name router --env-file="settings-bridged-network.env" --network bridge adsrouter
-docker run -d --rm --name server --env-file="settings-bridged-network.env" --network bridge adsserver
-docker run -d --rm --name client --env-file="settings-bridged-network.env" --network bridge adsclient
-docker run -d --rm --name pwshclient --env-file="settings-bridged-network.env" --network bridge pwshclient
+docker run -d --rm --name router --env-file="config-routerconsole.env" --network twincatads --ip 192.168.20.2 adsrouter
+docker run -d --rm --name server --env-file="config-routerconsole.env" --network twincatads --ip 192.168.20.3 adsserver
+docker run -d --rm --name client --env-file="config-routerconsole.env" --network twincatads --ip 192.168.20.4 adsclient
+docker run -d --rm --name pwshclient --env-file="config-routerconsole.env" --network twincatads --ip 192.168.20.5 pwshclient
 ```
 
 ##### Connect to the containers shell:
@@ -198,9 +205,9 @@ IPAddress (like in the docker AdsRouter example):
 
 | Name | IPAddress |
 | - | - |
-| mosqitto | 192.168.20.2 |
-| adsserver | 192.168.20.3 |
-| adsclient | 192.168.20.4 |
+| mosquitto | 192.168.20.2 |
+| server | 192.168.20.3 |
+| client | 192.168.20.4 |
 | pwshclient with TcXaeMgmt Module | 192.168.20.5 |
 
 The configuration for the MQTT communication is here brought in by the environment variables defined in the file config-mqtt.env
@@ -210,11 +217,11 @@ The configuration for the MQTT communication is here brought in by the environme
 E.g in the docker-compose.mqtt.yml
 ```yaml
 services:
-  router:
-    env_file: ""config-mqtt.env""
+  server:
+    env_file: "config-mqtt.env"
 ```
 
-which maily sets the used local AmsNetId and the Address/Port of the MQTT broker.
+which mainly sets the used local AmsNetId and the Address/Port of the MQTT broker.
 ```env
 # Sets the AdsOverMqtt ChannelProtocol for default
 AmsRouter__ChannelProtocol=AdsOverMqtt
