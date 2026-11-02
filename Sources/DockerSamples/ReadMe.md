@@ -256,55 +256,22 @@ docker compose -f docker-compose.mqtt.yml up
 docker compose -f docker-compose.mqtt.yml down
 ```
 
-## Some hints to run the Docker Examples in Domain Network
-Developing and debugging these docker containers need some furhter configuration when done in an Azure DevOps system like it is done on the Beckhoff site. Here is a collection of some 'Hints' and 'HowTos' to manage such an environment.
+## Docker networks conflicting with the local network
+Docker uses `172.17.0.0/16` for its default bridge and allocates further subnets from its default pools. If these overlap with your company network, containers cannot reach hosts in that range.
+Move the Docker address ranges in `/etc/docker/daemon.json`:
 
-#### Using 'On-premise' Azure Devops feeds for builds
-The environment variable
-```bash
-AZDEVOPS_ACCESS_TOKEN
-```
-must contain a valid PAT to access the DevOps feed.
-
-Here we define a variable to access a Beckhoff DevOps Feed 'TcBase'.
-To access the feed in the docker build phase we need a set environment variable like this:
-
-```bash
-export NuGetPackageSourceCredentials_TcBase="Username=DevOpsBuild@beckhoff.com;Password=$AZDEVOPS_ACCESS_TOKEN;ValidAuthenticationTypes=Basic"
-```
-The docker build restore step can automatically use the variable to access 'TcBase' as defined.
-[MoreInfo](https://www.davidpuplava.com/coding-craft/how-to-use-private-nuget-feed-with-docker-build)
-
-To access the internal 'TcBase' Feed during docker build:
-
-```bash
-docker build -t adsrouter --no-cache --target=final --file ./AdsRouterConsole/Dockerfile --build-arg NuGetPackageSourceCredentials_TcBase=$NuGetPackageSourceCredentials_TcBase .
-docker build -t adsserver --no-cache --target=final --file ./AdsServer/Dockerfile --build-arg NuGetPackageSourceCredentials_TcBase=$NuGetPackageSourceCredentials_TcBase .
-docker build -t adsclient --no-cache --target=final --file ./AdsClient/Dockerfile --build-arg NuGetPackageSourceCredentials_TcBase=$NuGetPackageSourceCredentials_TcBase .
-docker build -t pwshclient --no-cache --target=final --file ./PwshClient/Dockerfile --build-arg NuGetPackageSourceCredentials_TcBase=$NuGetPackageSourceCredentials_TcBase --progress=plain .
-```
-#### Solve docker IPAddress conflicts with Domain IPRange.
-When using docker inside the domain network the docker network might conflict with the standard Domain IPs.
-To fix this issue you need to create a file at /etc/docker/daemon.json:
-
-```bash
-/etc/docker/daemon.json
-```
 ```json
 {
-       "dns":["172.17.0.3", "172.17.0.4"],
-       "dns-search"    :["beckhoff.com"],
        "bip":"192.168.220.1/22",
        "default-address-pools":[
             {"base":"192.168.224.0/20","size":26}
-       ],
-       "shutdown-timeout": 3600
+       ]
 }
 ```
 
-After changing this file docker should be restarted:
+Pick ranges that are not used in your network, and keep the `192.168.20.0/24` subnet of the compose files outside of them. After changing the file, restart Docker:
 
 ```bash
 sudo ip link del docker0
 sudo systemctl restart docker
- ```
+```

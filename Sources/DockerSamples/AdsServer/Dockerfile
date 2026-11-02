@@ -10,14 +10,6 @@ WORKDIR /app
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 
-# Access to DevOps Server Feed TcBase (Beckhoff internal)
-ARG NuGetPackageSourceCredentials_TcBase
-ENV NuGetPackageSourceCredentials_TcBase=$NuGetPackageSourceCredentials_TcBase
-ARG PAT
-ENV PAT=$PAT
-RUN echo "NuGetPackageSourceCredentials_TcBase: $NuGetPackageSourceCredentials_TcBase"
-RUN echo "PAT: $PAT"
-
 WORKDIR /src
 COPY ["./NuGet.Config", "AdsServer/"]
 COPY ["AdsServer/AdsServer.csproj", "AdsServer/"]

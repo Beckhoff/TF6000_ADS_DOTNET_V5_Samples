@@ -22,10 +22,7 @@
 				"target": "base",
 				"dockerfile": "${workspaceFolder}/AdsRouterConsole/Dockerfile",
 				"context": "${workspaceFolder}",
-				"pull": true,
-				"args": {
-					"NuGetPackageSourceCredentials_TcBase": "${NuGetPackageSourceCredentials_TcBase}"
-				}				
+				"pull": true
 			},
 			"netCore": {
 				"appProject": "${workspaceFolder}/AdsRouterConsole/AdsRouterConsole.csproj"
@@ -45,10 +42,7 @@
 					"os": "linux",
 					"architecture": "amd64"
 				},
-				"pull": true,
-				"args": {
-					"NuGetPackageSourceCredentials_TcBase": "${NuGetPackageSourceCredentials_TcBase}"
-				}				
+				"pull": true
 			},
 			"netCore": {
 				"appProject": "${workspaceFolder}/AdsRouterConsole/AdsRouterConsole.csproj"
@@ -65,10 +59,7 @@
 				"target": "base",
 				"dockerfile": "${workspaceFolder}/AdsServer/Dockerfile",
 				"context": "${workspaceFolder}",
-				"pull": true,
-				"args": {
-					"NuGetPackageSourceCredentials_TcBase": "${NuGetPackageSourceCredentials_TcBase}"
-				}				
+				"pull": true
 			},
 			"netCore": {
 				"appProject": "${workspaceFolder}/AdsServer/AdsServer.csproj"
@@ -88,10 +79,7 @@
 					"os": "linux",
 					"architecture": "amd64"
 				},
-				"pull": true,
-				"args": {
-					"NuGetPackageSourceCredentials_TcBase": "${NuGetPackageSourceCredentials_TcBase}"
-				}				
+				"pull": true
 			},
 			"netCore": {
 				"appProject": "${workspaceFolder}/AdsServer/AdsServer.csproj"
@@ -108,10 +96,7 @@
 				"target": "base",
 				"dockerfile": "${workspaceFolder}/AdsClient/Dockerfile",
 				"context": "${workspaceFolder}",
-				"pull": true,
-				"args": {
-					"NuGetPackageSourceCredentials_TcBase": "${NuGetPackageSourceCredentials_TcBase}"
-				}				
+				"pull": true
 			},
 			"netCore": {
 				"appProject": "${workspaceFolder}/AdsServer/AdsServer.csproj"
@@ -131,10 +116,7 @@
 					"os": "linux",
 					"architecture": "amd64"
 				},
-				"pull": true,
-				"args": {
-					"NuGetPackageSourceCredentials_TcBase": "${NuGetPackageSourceCredentials_TcBase}"
-				}				
+				"pull": true
 			},
 			"netCore": {
 				"appProject": "${workspaceFolder}/AdsServer/AdsServer.csproj"

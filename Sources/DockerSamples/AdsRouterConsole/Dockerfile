@@ -15,14 +15,6 @@ COPY ["AdsRouterConsole/AdsRouterConsole.csproj", "AdsRouterConsole/"]
 
 ARG BUILD_CONFIGURATION=Release
 
-# Access to DevOps Server Feed TcBase (Beckhoff internal)
-ARG NuGetPackageSourceCredentials_TcBase
-ENV NuGetPackageSourceCredentials_TcBase=$NuGetPackageSourceCredentials_TcBase
-ARG PAT
-ENV PAT=$PAT
-RUN echo "NuGetPackageSourceCredentials_TcBase: $NuGetPackageSourceCredentials_TcBase"
-RUN echo "PAT: $PAT"
-
 COPY . .
 WORKDIR "/src/AdsRouterConsole"
 

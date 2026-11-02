@@ -26,10 +26,6 @@ services:
     build:
       context: .
       dockerfile: ./AdsServer/Dockerfile
-      args: 
-        # Access to DevOps Server Feed TcBase (Beckhoff internal)
-        NuGetPackageSourceCredentials_TcBase: ${NuGetPackageSourceCredentials_TcBase}
-        PAT: ${AZDEVOPS_ACCESS_TOKEN}
     networks:
       twincatads:
         ipv4_address: 192.168.20.3
@@ -45,10 +41,6 @@ services:
     build:
       context: .
       dockerfile: ./AdsClient/Dockerfile
-      args: 
-        # Access to DevOps Server Feed TcBase (Beckhoff internal)
-        NuGetPackageSourceCredentials_TcBase: ${NuGetPackageSourceCredentials_TcBase}
-        PAT: ${AZDEVOPS_ACCESS_TOKEN}
     networks:
       twincatads:
         ipv4_address: 192.168.20.4
