@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -27,12 +28,10 @@ namespace S02_AccessByVarName
                 Console.WriteLine("Press Enter five times to end");
                 for(int i = 0; i < 5; i++)
                 {
-                    //Use the handle to read PLCVar
-                    byte[] readData = new byte[sizeof(UInt32)];
-                    tcClient.Read(iHandle, readData.AsMemory());
-                    MemoryStream dataStream = new MemoryStream(readData);
-                    BinaryReader binReader = new BinaryReader(dataStream);
-                    iValue = binReader.ReadUInt32();
+                    //Use the handle to read PLCVar (4 bytes, UDINT)
+                    ResultReadBytes result = tcClient.ReadAsResult(iHandle, sizeof(UInt32));
+                    result.ThrowOnError();
+                    iValue = BinaryPrimitives.ReadUInt32LittleEndian(result.Data.Span);
                     Console.WriteLine("Value: " + iValue);
                     Console.ReadKey();
                 }

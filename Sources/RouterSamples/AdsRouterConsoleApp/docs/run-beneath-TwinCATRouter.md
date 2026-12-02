@@ -67,5 +67,5 @@ IPAddress loopbackIP = IPAddress.Parse("192.168.2.1");
 int loopbackPort = 48900;
 int externalPort = 48901;
 IPNetwork loopbackExternalSubnet = IPNetwork.Parse("192.168.2.0/24");
-AmsTcpIpRouter _router = new AmsTcpIpRouter(localNetId, loopbackPort, loopbackIP, externalPort, loopbackExternalSubnet, _logger);
+AmsTcpIpRouter _router = new AmsTcpIpRouter(localNetId, externalPort, loopbackIP, loopbackPort, loopbackExternalSubnet, AmsConfiguration.UdpDiscoveryPort, loggerFactory);
 ```

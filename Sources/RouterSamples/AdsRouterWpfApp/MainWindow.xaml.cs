@@ -145,7 +145,7 @@ namespace TcpIpRouterWpf
 
         private async void btnStart_Click(object sender, RoutedEventArgs e)
         {
-            _router = new AmsTcpIpRouter(_local, AmsConfiguration.DEFAULT_TCP_PORT, null, AmsConfiguration.DEFAULT_TCP_PORT, (IPNetwork?)null, _loggerFactory);
+            _router = new AmsTcpIpRouter(_local, AmsConfiguration.DEFAULT_TCP_PORT, null, AmsConfiguration.DEFAULT_TCP_PORT, (IPNetwork?)null, AmsConfiguration.UdpDiscoveryPort, _loggerFactory);
             _router.RouterStatusChanged += _router_RouterStatusChanged;
             lblStatus.Content = _router.RouterStatus.ToString();
 

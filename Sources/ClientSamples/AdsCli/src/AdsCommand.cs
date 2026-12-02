@@ -146,9 +146,10 @@ namespace TwinCAT.Ads.Cli
             try
             {
                 Logger.log($"Will read symbol {_symbol} of type {_type} with size {sizeOfType(_type)}");
-                byte[] buffer = new byte[sizeOfType(_type)];
                 handle = _client.CreateVariableHandle(_symbol);
-                _client.Read(handle, buffer.AsMemory());
+                ResultReadBytes readResult = _client.ReadAsResult(handle, sizeOfType(_type));
+                readResult.ThrowOnError();
+                byte[] buffer = readResult.Data.ToArray();
                 Logger.log($"Received data: {System.BitConverter.ToString(buffer)}");
                 result = convertBuffer(_type, buffer);
                 Logger.log($"Converted data: {result}");

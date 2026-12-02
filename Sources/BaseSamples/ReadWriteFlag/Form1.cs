@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Drawing;
 using System.Collections;
 using System.ComponentModel;
@@ -177,13 +178,9 @@ namespace S01_ReadWriteFlag
                 client.Write(0x4020, 0x0, writeData);
 
                 // Read an UINT32 Value
-                byte[] readData = new byte[sizeof(uint)];
-                int readBytes = client.Read(0x4020, 0x0, readData);
-
-                MemoryStream readStream = new MemoryStream(readData);
-                readStream.Position = 0;
-                BinaryReader reader = new BinaryReader(readStream);
-                valueToRead = reader.ReadUInt32();
+                ResultReadBytes resultRead = client.ReadAsResult(0x4020, 0x0, sizeof(uint));
+                resultRead.ThrowOnError();
+                valueToRead = BinaryPrimitives.ReadUInt32LittleEndian(resultRead.Data.Span);
             }
 
             using (AdsClient client = new AdsClient())
@@ -207,12 +204,9 @@ namespace S01_ReadWriteFlag
                     client.Write(varHandle, writeData.AsMemory());
 
                     // Read an UINT16 Value
-                    byte[] readData = new byte[sizeof(ushort)];
-
-                    MemoryStream readStream = new MemoryStream(readData);
-                    client.Read(varHandle, readData.AsMemory());
-                    BinaryReader reader = new BinaryReader(readStream);
-                    valueToRead = reader.ReadUInt16(); // Unmarshal the Value
+                    ResultReadBytes resultRead = client.ReadAsResult(varHandle, sizeof(ushort));
+                    resultRead.ThrowOnError();
+                    valueToRead = BinaryPrimitives.ReadUInt16LittleEndian(resultRead.Data.Span); // Unmarshal the Value
                 }
                 finally
                 {
@@ -396,12 +390,10 @@ namespace S01_ReadWriteFlag
                 ResultWrite resultWrite = await client.WriteAsync(0x4020, 0x0, writeData.AsMemory(),cancel);
 
                 // Read an UINT32 Value
-                byte[] readData = new byte[sizeof(uint)];
-                ResultRead resultRead = await client.ReadAsync(0x4020, 0x0, readData.AsMemory(),cancel);
+                ResultReadBytes resultRead = await client.ReadAsync(0x4020, 0x0, sizeof(uint), cancel);
 
-                MemoryStream readStream = new MemoryStream(readData);
-                BinaryReader reader = new BinaryReader(readStream);
-                valueToRead = reader.ReadUInt32();
+                if (resultRead.Succeeded)
+                    valueToRead = BinaryPrimitives.ReadUInt32LittleEndian(resultRead.Data.Span);
             }
 
             CancellationToken cancelT = CancellationToken.None;
@@ -432,14 +424,11 @@ namespace S01_ReadWriteFlag
                         bool succeeded = resultWrite.Succeeded;
 
                         // Read an UINT16 Value
-                        byte[] readData = new byte[sizeof(ushort)];
-                        ResultRead resultRead = await client.ReadAsync(varHandle, readData.AsMemory(), cancel);
+                        ResultReadBytes resultRead = await client.ReadAsync(varHandle, sizeof(ushort), cancel);
 
                         if (resultRead.Succeeded)
                         {
-                            MemoryStream readStream = new MemoryStream(readData);
-                            BinaryReader reader = new BinaryReader(readStream);
-                            valueToRead = reader.ReadUInt16(); // Unmarshal the Value
+                            valueToRead = BinaryPrimitives.ReadUInt16LittleEndian(resultRead.Data.Span); // Unmarshal the Value
                         }
                     }
                     finally

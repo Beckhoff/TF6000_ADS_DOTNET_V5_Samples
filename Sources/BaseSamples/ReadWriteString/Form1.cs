@@ -131,12 +131,12 @@ namespace S10_ReadWriteString
 		{
 			try
 			{
-                byte[] buffer = new byte[30];
-				adsClient.Read(varHandle, buffer.AsMemory());
+                ResultReadBytes result = adsClient.ReadAsResult(varHandle, 30);
+                result.ThrowOnError();
                 PrimitiveTypeMarshaler converter = PrimitiveTypeMarshaler.Default;
 
                 string value = null;
-                converter.Unmarshal(buffer.AsSpan(), out value);
+                converter.Unmarshal(result.Data.Span, out value);
                 textBox1.Text = value;
             }
 			catch(Exception err)
@@ -171,12 +171,12 @@ namespace S10_ReadWriteString
                     // Read ANSI String string[80]
                     int byteSize = 81; // Size of 80 ANSI chars + /0 (STRING[80])
                     PrimitiveTypeMarshaler converter = new PrimitiveTypeMarshaler(StringMarshaler.DefaultEncoding);
-                    byte[] buffer = new byte[byteSize];
 
-                    int readBytes = client.Read(handle, buffer.AsMemory());
+                    ResultReadBytes result = client.ReadAsResult(handle, byteSize);
+                    result.ThrowOnError();
 
                     string value = null;
-                    converter.Unmarshal<string>(buffer.AsSpan(), out value);
+                    converter.Unmarshal<string>(result.Data.Span, out value);
 
                     // Write ANSI String string[80]
                     byte[] writeBuffer = new byte[byteSize];
@@ -208,14 +208,13 @@ namespace S10_ReadWriteString
                         // Read ANSI String string[80]
                         int byteSize = 81; // Size of 80 ANSI chars + /0 (STRING[80])
                         PrimitiveTypeMarshaler converter = new PrimitiveTypeMarshaler(StringMarshaler.DefaultEncoding);
-                        byte[] buffer = new byte[byteSize];
 
-                        ResultRead resultRead = await client.ReadAsync(resultHandle.Handle, buffer.AsMemory(), cancel);
+                        ResultReadBytes resultRead = await client.ReadAsync(resultHandle.Handle, byteSize, cancel);
 
                         if (resultRead.Succeeded)
                         {
                             string value = null;
-                            converter.Unmarshal<string>(buffer.AsSpan(), out value);
+                            converter.Unmarshal<string>(resultRead.Data.Span, out value);
 
                             byte[] writeBuffer = new byte[byteSize];
                             // Write ANSI String string[80]
@@ -245,12 +244,12 @@ namespace S10_ReadWriteString
 
                     PrimitiveTypeMarshaler converter = new PrimitiveTypeMarshaler(Encoding.Unicode);
                     int byteSize = converter.MarshalSize(80); // Size of 80 UNICODE chars + /0 (WSTRING[80]) (162)
-                    byte[] readBuffer = new byte[byteSize];
 
-                    int readBytes = client.Read(handle, readBuffer);
+                    ResultReadBytes result = client.ReadAsResult(handle, byteSize);
+                    result.ThrowOnError();
 
                     string value = null;
-                    converter.Unmarshal(readBuffer.AsSpan(), out value);
+                    converter.Unmarshal(result.Data.Span, out value);
 
                     // Write Unicode String string[80]
                     value = "Changed";
@@ -282,14 +281,13 @@ namespace S10_ReadWriteString
                         // Read UNICODE String wstring[80]
                         PrimitiveTypeMarshaler converter = new PrimitiveTypeMarshaler(Encoding.Unicode);
                         int byteSize = converter.MarshalSize(80); // Size of 80 UNICODE chars + /0 (WSTRING[80]) (162)
-                        byte[] readBuffer = new byte[byteSize];
 
-                        ResultRead resultRead = await client.ReadAsync(resultHandle.Handle, readBuffer, cancel);
+                        ResultReadBytes resultRead = await client.ReadAsync(resultHandle.Handle, byteSize, cancel);
 
                         if (resultRead.Succeeded)
                         {
                             string value = null;
-                            converter.Unmarshal(readBuffer.AsSpan(), out value);
+                            converter.Unmarshal(resultRead.Data.Span, out value);
 
                             // Write Unicode String string[80]
                             value = "Changed";

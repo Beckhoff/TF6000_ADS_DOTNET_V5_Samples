@@ -153,16 +153,16 @@ namespace AdsSymbolicServerSample
             byte[] writeData = new byte[162]; // Encoding.Unicode + /0
             var symbol = session.Connection.ReadSymbol("Main.string1");
 
-            PrimitiveTypeMarshaler.Default.Marshal("WrittenByIGIO", writeData.AsSpan());
+            PrimitiveTypeMarshaler.Default.Marshal("WrittenByIGIO", Encoding.Unicode, writeData.AsSpan()); // Main.string1 is a WSTRING(80)
             session.Connection.Write(symbol.IndexGroup, symbol.IndexOffset, writeData.AsMemory());
         }
 
         private static void CallReadByIndexGroupIndexOffset(AdsSession session)
         {
-            byte[] data = new byte[162]; // Encoding.Unicode + /0
             var adsSymbol = session.Connection.ReadSymbol("Main.string1");
-            session.Connection.Read(adsSymbol.IndexGroup, adsSymbol.IndexOffset, data.AsMemory());
-            PrimitiveTypeMarshaler.Default.Unmarshal(data, Encoding.Unicode, out var s2);
+            ResultReadBytes result = session.Connection.ReadAsResult(adsSymbol.IndexGroup, adsSymbol.IndexOffset, 162); // Encoding.Unicode + /0
+            result.ThrowOnError();
+            PrimitiveTypeMarshaler.Default.Unmarshal(result.Data.Span, Encoding.Unicode, out var s2);
         }
 
         private static void CallWriteValueByInstancePath(AdsSession session)

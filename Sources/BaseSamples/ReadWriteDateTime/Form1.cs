@@ -173,17 +173,17 @@ namespace S11_ReadWriteDateTime
 		{
 			try
 			{
-                byte[] buffer = new byte[4];
-				//AdsStream adsStream = new AdsStream(4);
-				adsClient.Read(varHandles[0], buffer.AsMemory());
+                ResultReadBytes result = adsClient.ReadAsResult(varHandles[0], TIME.MarshalSize);
+                result.ThrowOnError();
 
                 TIME plcTime = null;
-                PrimitiveTypeMarshaler.Default.Unmarshal(buffer.AsSpan(), out plcTime);
+                PrimitiveTypeMarshaler.Default.Unmarshal(result.Data.Span, out plcTime);
 				textBox1.Text = plcTime.ToString();
 				
-				adsClient.Read(varHandles[1], buffer.AsMemory());
+				result = adsClient.ReadAsResult(varHandles[1], DATE.MarshalSize);
+                result.ThrowOnError();
                 DATE plcDate = null;
-                PrimitiveTypeMarshaler.Default.Unmarshal(buffer.AsSpan(), out plcDate);
+                PrimitiveTypeMarshaler.Default.Unmarshal(result.Data.Span, out plcDate);
                 textBox2.Text = plcDate.ToString();
             }
             catch (Exception err)
@@ -233,15 +233,15 @@ namespace S11_ReadWriteDateTime
                     handleLTime = client.CreateVariableHandle("MAIN.lTime"); // LTIME
                     handleDate = client.CreateVariableHandle("MAIN.date"); // DATE
 
-                    byte[] readBuffer = new byte[LTIME.MarshalSize]; // Largest PlcOpen Type is 8 Bytes
-                    byte[] writeBuffer = new byte[LTIME.MarshalSize];
+                    byte[] writeBuffer = new byte[LTIME.MarshalSize]; // Largest PlcOpen Type is 8 Bytes
 
                     // Reading raw value TIME
-                    client.Read(handleTime, readBuffer.AsMemory(0,TIME.MarshalSize));
+                    ResultReadBytes result = client.ReadAsResult(handleTime, TIME.MarshalSize);
+                    result.ThrowOnError();
 
                     // Unmarshalling
                     TIME plcTime = null;
-                    PrimitiveTypeMarshaler.Default.Unmarshal(readBuffer.AsSpan(0, TIME.MarshalSize), out plcTime);
+                    PrimitiveTypeMarshaler.Default.Unmarshal(result.Data.Span, out plcTime);
                     TimeSpan time = plcTime.Time;
 
                     // Writing raw value TIME
@@ -249,11 +249,12 @@ namespace S11_ReadWriteDateTime
                     client.Write(handleTime, writeBuffer.AsMemory(0,TIME.MarshalSize));
 
                     // Reading raw value LTIME
-                    client.Read(handleLTime, readBuffer.AsMemory(0, LTIME.MarshalSize));
+                    result = client.ReadAsResult(handleLTime, LTIME.MarshalSize);
+                    result.ThrowOnError();
 
                     // Unmarshalling
                     LTIME plcLTime = null;
-                    PrimitiveTypeMarshaler.Default.Unmarshal(readBuffer.AsSpan(0, LTIME.MarshalSize), out plcLTime);
+                    PrimitiveTypeMarshaler.Default.Unmarshal(result.Data.Span, out plcLTime);
                     TimeSpan lTime = plcLTime.Time;
 
                     // Writing raw value LTIME
@@ -262,10 +263,11 @@ namespace S11_ReadWriteDateTime
 
                     // Reading raw value DATE
                     DATE plcDate = null;
-                    client.Read(handleDate, readBuffer.AsMemory(0, DATE.MarshalSize));
+                    result = client.ReadAsResult(handleDate, DATE.MarshalSize);
+                    result.ThrowOnError();
 
                     // Unmarshalling
-                    PrimitiveTypeMarshaler.Default.Unmarshal(readBuffer.AsSpan(0, DATE.MarshalSize), out plcDate);
+                    PrimitiveTypeMarshaler.Default.Unmarshal(result.Data.Span, out plcDate);
                     DateTimeOffset dateTime = plcDate.Date;
 
                     // Writeing raw value DATE
@@ -297,15 +299,15 @@ namespace S11_ReadWriteDateTime
                 {
                     try
                     {
-                        byte[] readBuffer = new byte[LTIME.MarshalSize]; // Largest PlcOpen Type is 8 Bytes
-                        byte[] writeBuffer = new byte[LTIME.MarshalSize];
+                        byte[] writeBuffer = new byte[LTIME.MarshalSize]; // Largest PlcOpen Type is 8 Bytes
 
                         // Reading raw value TIME
-                        await client.ReadAsync(resultHandleTime.Handle, readBuffer.AsMemory(0, TIME.MarshalSize), cancel);
+                        ResultReadBytes result = await client.ReadAsync(resultHandleTime.Handle, TIME.MarshalSize, cancel);
+                        result.ThrowOnError();
 
                         // Unmarshalling
                         TIME plcTime = null;
-                        PrimitiveTypeMarshaler.Default.Unmarshal(readBuffer.AsSpan(0, TIME.MarshalSize), out plcTime);
+                        PrimitiveTypeMarshaler.Default.Unmarshal(result.Data.Span, out plcTime);
                         TimeSpan time = plcTime.Time;
 
                         // Writing raw value TIME
@@ -313,11 +315,12 @@ namespace S11_ReadWriteDateTime
                         await client.WriteAsync(resultHandleTime.Handle, writeBuffer.AsMemory(0, TIME.MarshalSize), cancel);
 
                         // Reading raw value LTIME
-                        await client.ReadAsync(resultHandleLTime.Handle, readBuffer.AsMemory(0, LTIME.MarshalSize), cancel);
+                        result = await client.ReadAsync(resultHandleLTime.Handle, LTIME.MarshalSize, cancel);
+                        result.ThrowOnError();
 
                         // Unmarshalling
                         LTIME plcLTime = null;
-                        PrimitiveTypeMarshaler.Default.Unmarshal(readBuffer.AsSpan(0, LTIME.MarshalSize), out plcLTime);
+                        PrimitiveTypeMarshaler.Default.Unmarshal(result.Data.Span, out plcLTime);
                         TimeSpan lTime = plcLTime.Time;
 
                         // Writing raw value LTIME
@@ -326,10 +329,11 @@ namespace S11_ReadWriteDateTime
 
                         // Reading raw value DATE
                         DATE plcDate = null;
-                        await client.ReadAsync(resultHandleDate.Handle, readBuffer.AsMemory(0, DATE.MarshalSize), cancel);
+                        result = await client.ReadAsync(resultHandleDate.Handle, DATE.MarshalSize, cancel);
+                        result.ThrowOnError();
 
                         // Unmarshalling
-                        PrimitiveTypeMarshaler.Default.Unmarshal(readBuffer.AsSpan(0, DATE.MarshalSize), out plcDate);
+                        PrimitiveTypeMarshaler.Default.Unmarshal(result.Data.Span, out plcDate);
                         DateTimeOffset dateTime = plcDate.Date;
 
                         // Writeing raw value DATE

@@ -6,7 +6,8 @@ using System.Management.Automation;
 string name = "TcXaeMgmt";
 
 // Alternatively the TcXaeMgmt Module can be loaded from an XCopy Deployed folder
-// string path = c:\tmp\TcXaeMgmt\6.0.68\TcXaeMgmt.psd1
+// (e.g. created with: Save-Module TcXaeMgmt -Path c:\tmp)
+// string path = c:\tmp\TcXaeMgmt\<version>\TcXaeMgmt.psd1
 PowerShell sh = PowerShell.Create();
 
 //Import Module
