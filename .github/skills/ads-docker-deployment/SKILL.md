@@ -1,6 +1,6 @@
 ---
 name: ads-docker-deployment
-description: "Build and run ADS router, AdsServer and AdsClient samples as Docker containers: docker compose scenarios (routerconsole, mqtt), docker build/run commands, host vs. bridged vs. user-defined networks, fixed container IPs, env files, LoopbackIP/LoopbackExternalSubnet, Mosquitto broker, TcXaeMgmt pwsh container. Use when creating Dockerfiles or compose files, when containers cannot reach each other, or when writing container docs."
+description: "Build and run ADS router, AdsServer and AdsClient samples as Docker containers: docker compose scenarios (routerconsole, mqtt), docker build/run commands, host vs. bridged vs. user-defined networks, fixed container IPs, env files, LoopbackIP/LoopbackExternalSubnet, Mosquitto broker, TcXaeMgmt pwsh container. Use when creating Dockerfiles or compose files, when containers cannot reach each other, or when moving an own ADS application into a container."
 ---
 
 # ADS samples in Docker
@@ -44,7 +44,7 @@ Router compose env: `AmsRouter__LoopbackIP=192.168.20.2`, `AmsRouter__LoopbackPo
 - AdsRouterConsoleApp: context = its project folder: `docker build -t ads-router-console --target=final -f Dockerfile .`
 - AdsSymbolicServerSample / AdsCli: `docker build -t <name> .` in the project folder.
 - Base images: `mcr.microsoft.com/dotnet/sdk:10.0` / `runtime:10.0`. Keep `TargetFramework` and image tags in sync.
-- The `NuGetPackageSourceCredentials_TcBase` / `PAT` build args target a Beckhoff-internal feed. The public build uses nuget.org (`NuGet.Config`), so leave them empty. Never commit tokens.
+- All packages come from nuget.org (`NuGet.Config` in each build context); no feed credentials or build args are needed. Never add tokens as `ARG`/`ENV` to a Dockerfile — they end up in the build output and the image.
 
 ## Manual run (without compose)
 
@@ -58,8 +58,10 @@ The IP passed to `--ip` for the router must equal `AmsRouter__LoopbackIP` in the
 
 ## Verify
 
-`pwshclient` logs `Test-AdsRoute` results; `client` logs `State of Server 42.42.42.42.1.1:25000 is: Run`. Manually: `docker exec -it routerconsolesample-pwshclient-1 pwsh` then `New-TcSession -Port 25000 | Get-AdsState`.
+`pwshclient` logs `Test-AdsRoute` results; `client` logs `State of Server 42.42.42.42.1.1:25000 is: Run`. Read them with `docker compose -f <file> logs -f`. Manually: `docker exec -it routerconsolesample-pwshclient-1 pwsh` then `New-TcSession -Port 25000 | Get-AdsState`.
 
-## Docs to keep in sync
+The env files set `Logging__LogLevel__Default=Warning`; raise it to `Information` or `Debug` to see connection details (see `ads-logging-configuration`).
 
-When changing IPs, ports, subnets or env keys, update together: `config-*.env`, `docker-compose.*.yml`, `DockerSamples/ReadMe.md`, `AdsRouterConsoleApp/src/*.env`, `env.txt`, `run-as-docker-container.md`, `run-as-container.md`.
+## Files to adapt together
+
+When changing IPs, ports, subnets or env keys, change these together so that all containers still match: `config-*.env`, `docker-compose.*.yml`, `DockerSamples/ReadMe.md`, `AdsRouterConsoleApp/src/*.env`, `env.txt`, `run-as-docker-container.md`, `run-as-container.md`.

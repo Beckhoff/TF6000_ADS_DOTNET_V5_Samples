@@ -1,6 +1,6 @@
 ---
 name: ads-server-client-configuration
-description: "Configure .NET AdsServer, AdsSymbolicServer and AdsClient/AdsSession samples to reach an ADS router: AmsNetId.Local, AmsPort selection, AmsRouter__LoopbackIP/LoopbackPort, AmsConfiguration:LoopbackAddress, ChannelProtocol, ADS-over-MQTT, testing with TcXaeMgmt. Use when a server/client cannot connect, when pointing samples at a non-default router endpoint, or when writing server/client setup docs."
+description: "Configure .NET AdsServer, AdsSymbolicServer and AdsClient/AdsSession samples to reach an ADS router: AmsNetId.Local, AmsPort selection, AmsRouter__LoopbackIP/LoopbackPort, AmsConfiguration:LoopbackAddress, ChannelProtocol, ADS-over-MQTT, testing with TcXaeMgmt. Use when a server/client cannot connect, when pointing samples or an own application at a non-default router endpoint, or when choosing an AmsPort for an own ADS server."
 ---
 
 # ADS server / client configuration
@@ -26,6 +26,8 @@ Servers and clients do not route; they connect to the router's **loopback endpoi
 
 `AmsNetId.Local` is the router's NetId (or `AmsRouter:NetId` in MQTT mode). It must be resolvable before a session connects.
 
+On a system with TwinCAT installed, servers and clients connect over TwinCAT's own channel (Unix socket or the TwinCAT DLL) and don't use the loopback endpoint. To reach a .NET router there, also set `AmsRouter__ChannelPortType=Loopback`. Check the NetId a process actually uses (e.g. `Get-AmsNetId` in PowerShell, skill `ads-powershell-testing`).
+
 The router must accept the client's source IP: same host, or `LoopbackExternalSubnet` / `LoopbackExternals` on the router.
 
 ## Ports
@@ -38,11 +40,12 @@ The router must accept the client's source IP: same host, or `LoopbackExternalSu
 1. Start the router (see `ads-router-configuration`) or MQTT broker first.
 2. Set the loopback/MQTT settings for the server, then start it and check the logged `ServerAddress`.
 3. Configure the client the same way and target `<router NetId>:<server port>`.
-4. Verify with TcXaeMgmt:
+4. Verify with TcXaeMgmt (skill `ads-powershell-testing`):
    ```powershell
    Test-AdsRoute -NetId <netid> -Port 25000
    $s = New-TcSession -NetId Local -Port 25000; $s | Get-AdsState; $s | Read-TcValue -Path MAIN.int1
    ```
+5. Still failing: pass an `ILoggerFactory` to the server/client and check the connect and channel messages (see `ads-logging-configuration`).
 
 ## Notes
 
