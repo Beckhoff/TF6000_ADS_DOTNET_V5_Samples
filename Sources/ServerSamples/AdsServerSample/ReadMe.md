@@ -3,6 +3,8 @@ The AdsServerSample Solution contains two different projects.
 ## AdsServerConsoleApp
 This is a simple Console Application that Implements two AdsServers side-by-side in one Console Application. The target framework is net10.0
 The console application starts two local AdsServers on AmsPort 26000 and 26001 (see [Worker.cs](./AdsServerConsoleApp/Worker.cs)). If started, an ADSClient can connect to theses ports (e.g. the **TcXaeMgmt** Powershell console as described below.)
+
+Both servers ([AdsSampleServer.cs](./AdsServerConsoleApp/AdsSampleServer.cs)) serve a 4 byte buffer on IndexGroup `0x10000` (Read, Write, ReadWrite, Add/DeleteDeviceNotification) and answer ReadDeviceInfo, ReadState and WriteControl. Every write to `0x10000` sends the new data to the registered notifications.
 ![AdsServerConsleApp](./AdsServerConsoleApp.png)
 
 ```powershell
@@ -37,6 +39,7 @@ The first two buttons on the left control the connectivity of the server:
 The Connect button connects the server to the fixed ADS port 25000. When the server is successfully connected, it is ready to answer ADS requests.
 The Disconnect button disconnects the server an releases its ADS port.
 The following buttons send ADS requests from the server. In this sample the server sends requests to itself. The requests are used to show how incoming responses can by handled in the overwritten confirmation methods of the server.
+Click **Add Notification** first, then **Write**: the write changes the buffer and the server sends a notification to itself, which is logged as "Received Device Notification".
 
 - Button Dev Info: Send an ADS Read Device Info Request.
 - Button Read: Send an ADS Read Request.

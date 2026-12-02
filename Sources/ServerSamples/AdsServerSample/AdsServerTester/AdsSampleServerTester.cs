@@ -222,7 +222,7 @@ public partial class AdsSampleServerTester : Form, ILogger
         {
             AdsErrorCode result = await _server.TriggerReadRequestAsync(
                    _server.ServerAddress,   // receiver address
-                   0x10000,                 // index group
+                   AdsSampleServer.IG_DATA, // index group
                    0,                       // index offset
                    4,                       // number of bytes to read
                    _cancelSource.Token);    // cancellation token
@@ -245,9 +245,9 @@ public partial class AdsSampleServerTester : Form, ILogger
         {
             AdsErrorCode result = await _server.TriggerWriteRequestAsync(
                 _server.ServerAddress,  // receiver address
-                0x10000,                // index group
+                AdsSampleServer.IG_DATA, // index group
                 0,                      // index offset
-                new byte[] { },         // data
+                new byte[] { 5, 6, 7, 8 }, // data (sends a notification, if registered)
                 _cancelSource.Token);   // cancellation token
 
             ThrowOnError(result);
@@ -314,8 +314,8 @@ public partial class AdsSampleServerTester : Form, ILogger
         {
             AdsErrorCode result = await _server.TriggerAddDeviceNotificationRequestAsync(
                 _server.ServerAddress,      // receiver address
-                (uint)AdsReservedIndexGroup.DeviceData,             // index group
-                (uint)AdsReservedIndexOffset.DeviceDataAdsState,    // index offset
+                AdsSampleServer.IG_DATA,    // index group
+                0,                          // index offset
                 4,                          // number of bytes to be sent
                 new NotificationSettings(
                     AdsTransMode.OnChange,  // transmission mode
@@ -363,10 +363,10 @@ public partial class AdsSampleServerTester : Form, ILogger
         {
             AdsErrorCode result = await _server.TriggerReadWriteRequestAsync(
                 _server.ServerAddress,  // receiver address
-                0x10000,                // index group
+                AdsSampleServer.IG_DATA, // index group
                 0,                      // index offset
                 4,                      // number of bytes to read
-                new byte[] { },         // write data buffer
+                new byte[] { 1, 2, 3, 4 }, // write data buffer
                 _cancelSource.Token);   // cancellation token
             ThrowOnError(result);
         }

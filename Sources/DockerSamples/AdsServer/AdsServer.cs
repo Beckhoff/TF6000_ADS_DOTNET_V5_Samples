@@ -89,16 +89,23 @@ namespace Server
         IDisposable? _changeValueObserver;
 
         /// <summary>
+        /// Creates the symbols, before the server port is announced (no client can access the server yet).
+        /// </summary>
+        protected override void OnCreateSymbols()
+        {
+            this.AddSymbols();
+        }
+
+        /// <summary>
         /// Handler function when the SymbolicTestServer gets connected.
         /// </summary>
         protected override void OnConnected()
         {
-            this.AddSymbols();
+            base.OnConnected();
 
             // An Observable.Interval is used to simulate changed values 
             IObservable<long> changeValueTrigger = Observable.Interval(_toggleValuesTime, Scheduler.Default);
             _changeValueObserver = changeValueTrigger.Subscribe(toggleValues);
-            base.OnConnected();
         }
 
         protected override bool OnDisconnect()

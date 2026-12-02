@@ -12,18 +12,18 @@ namespace S60_Server
 
     public class ServerWorker : BackgroundService
     {
-        private readonly ILogger<ServerWorker> _logger;
+        private readonly ILoggerFactory _loggerFactory;
 
-        public ServerWorker(ILogger<ServerWorker> logger)
+        public ServerWorker(ILoggerFactory loggerFactory)
         {
-            _logger = logger;
+            _loggerFactory = loggerFactory;
         }
 
         protected override async Task ExecuteAsync(CancellationToken cancel)
         {
             // Instantiate the server
-            AdsSampleServer server = new AdsSampleServer(_logger);
-            // Connect the server and wait for cancel
+            AdsSampleServer server = new AdsSampleServer(_loggerFactory);
+            // Connect the server and wait for cancel (the host cancels on shutdown, which disconnects the server)
             await server.ConnectServerAndWaitAsync(cancel); 
         }
     }

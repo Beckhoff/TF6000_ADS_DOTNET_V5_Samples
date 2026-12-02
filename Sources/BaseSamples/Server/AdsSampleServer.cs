@@ -2,6 +2,8 @@ using Microsoft.Extensions.Logging;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using TwinCAT.Ads;
@@ -30,17 +32,33 @@ namespace S60_Server
         /// <summary>
         /// Fixed Name for the ADS Port (change this ...)
         /// </summary>
-        const string ADS_PORT_NAME = "AdsSampleServer_Port25000";
+        /// <remarks>Returned by ReadDeviceInfo, which transports at most 15 characters.</remarks>
+        const string ADS_PORT_NAME = "AdsSampleServer";
+
+        /// <summary>
+        /// IndexGroup of the 4 byte data buffer (Read, Write, ReadWrite, Notifications)
+        /// </summary>
+        public const uint IG_DATA = 0x10000;
+
+        /// <summary>
+        /// IndexGroup that only accepts a 4 byte write (used by the PLC sample)
+        /// </summary>
+        public const uint IG_PLC_COUNTER = 0x20000;
 
         /// <summary>
         /// Some simple data / ProcessImage
         /// </summary>
-        private byte[] _dataBuffer = { 1, 2, 3, 4 };
+        private readonly byte[] _dataBuffer = { 1, 2, 3, 4 };
+
+        /// <summary>
+        /// Synchronizes the access to the data buffer (the handlers can be called concurrently)
+        /// </summary>
+        private readonly object _sync = new object();
 
         /// <summary>
         /// Ads State
         /// </summary>
-        private AdsState _adsState = AdsState.Config;
+        private AdsState _adsState = AdsState.Run;
         /// <summary>
         /// Device State
         /// </summary>
@@ -49,63 +67,31 @@ namespace S60_Server
         /// <summary>
         /// Notification dictionary, thread safe
         /// </summary>
-        private ConcurrentDictionary<uint, NotificationRequestEntry> _notificationTable = new ConcurrentDictionary<uint, NotificationRequestEntry>();
+        private readonly ConcurrentDictionary<uint, NotificationRequestEntry> _notificationTable = new ConcurrentDictionary<uint, NotificationRequestEntry>();
 
         /// <summary>
-        /// Simple counter for different Notification handles here.
+        /// Last notification handle (handles start with 1)
         /// </summary>
-        private uint _currentNotificationHandle = 0;
+        private int _lastNotificationHandle = 0;
 
         /// <summary>
         /// Logger
         /// </summary>
-        private ILogger _logger;
+        private readonly ILogger _logger;
 
         /* Instantiate an ADS server with a fix ADS port assigned by the ADS router.
+         * The logger factory is passed to the base class, so that the AdsServer itself logs too.
         */
-
-        public AdsSampleServer()
-        : this(null)
-        {
-        }
-
-        public AdsSampleServer(ILogger logger) : base(ADS_PORT, ADS_PORT_NAME)
+        public AdsSampleServer(ILoggerFactory loggerFactory) : base(ADS_PORT, ADS_PORT_NAME, loggerFactory)
         {
             base.serverVersion = new Version(0, 0, 1);
-            _logger = logger;
+            _logger = loggerFactory?.CreateLogger<AdsSampleServer>();
         }
 
-        /// <summary>
-        /// Trace log message
-        /// </summary>
-        /// <param name="message">The message.</param>
-        /// <param name="args">The arguments.</param>
-        private void LogTrace(string message, params object[] args)
+        protected override void OnConnected()
         {
-            if (_logger != null)
-                _logger.LogTrace(message, args);
-        }
-
-        /// <summary>
-        /// Information Log
-        /// </summary>
-        /// <param name="message">The message.</param>
-        /// <param name="args">The arguments.</param>
-        private void LogInformation(string message, params object[] args)
-        {
-            if (_logger != null)
-                _logger.LogInformation(message, args);
-        }
-
-        /// <summary>
-        /// Error log
-        /// </summary>
-        /// <param name="message">The message.</param>
-        /// <param name="args">The arguments.</param>
-        private void LogError(string message, params object[] args)
-        {
-            if (_logger != null)
-                _logger.LogError(message, args);
+            base.OnConnected();
+            _logger?.LogInformation("AdsSampleServer listening on {Address}", this.ServerAddress);
         }
 
         /* Overwrite the indication handlers of the AdsServer class for the services your ADS server
@@ -114,86 +100,84 @@ namespace S60_Server
          */
 
         /* Handler function for Write Indication */
-        protected override Task<ResultWrite> OnWriteAsync(AmsAddress address, uint invokeId, uint indexGroup, uint indexOffset, ReadOnlyMemory<byte> writeData, CancellationToken cancel)
+        protected override async Task<ResultWrite> OnWriteAsync(AmsAddress address, uint invokeId, uint indexGroup, uint indexOffset, ReadOnlyMemory<byte> writeData, CancellationToken cancel)
         {
-            LogTrace($"OnWriteAsync(IG:{indexGroup}, IO:{indexOffset}, Length:{writeData.Length})");
-
-            ResultWrite result;
+            _logger?.LogDebug("OnWriteAsync(IG:{IndexGroup:x}, IO:{IndexOffset:x}, Length:{Length})", indexGroup, indexOffset, writeData.Length);
 
             switch (indexGroup)     /* use index group (and offset) to distinguish between the services
                                     of this server */
             {
-                case 0x10000:
-                    if (writeData.Length == 4)
-                    {
-                        writeData.CopyTo(_dataBuffer);
-                        result = ResultWrite.CreateSuccess();
-                    }
-                    else
-                    {
-                        result = ResultWrite.CreateError(AdsErrorCode.DeviceInvalidSize);
-                    }
-                    break;
+                case IG_DATA:
+                    if (indexOffset + writeData.Length > _dataBuffer.Length)
+                        return ResultWrite.CreateError(AdsErrorCode.DeviceInvalidSize);
 
-                case 0x20000: /* used for the PLC Sample */
-                    if (writeData.Length == 4)
+                    lock (_sync)
                     {
-                        uint value = BinaryPrimitives.ReadUInt32LittleEndian(writeData.Span);
-                        result = ResultWrite.CreateSuccess();
+                        writeData.Span.CopyTo(_dataBuffer.AsSpan((int)indexOffset));
                     }
-                    else
-                    {
-                        result = ResultWrite.CreateError(AdsErrorCode.DeviceInvalidSize);
-                    }
+                    await SendNotificationsAsync(cancel);
+                    return ResultWrite.CreateSuccess();
 
-                    break;
+                case IG_PLC_COUNTER: /* used for the PLC Sample */
+                    if (writeData.Length != 4)
+                        return ResultWrite.CreateError(AdsErrorCode.DeviceInvalidSize);
+
+                    uint value = BinaryPrimitives.ReadUInt32LittleEndian(writeData.Span);
+                    _logger?.LogInformation("PLC Counter: {Count}", value);
+                    return ResultWrite.CreateSuccess();
 
                 default: /* other services are not supported */
-                    result = ResultWrite.CreateError(AdsErrorCode.DeviceServiceNotSupported);
-                    break;
+                    return ResultWrite.CreateError(AdsErrorCode.DeviceInvalidGroup);
             }
-            return Task.FromResult(result);
         }
 
         /* Handler function for Read Indication */
         protected override Task<ResultReadBytes> OnReadAsync(AmsAddress address, uint invokeId, uint indexGroup, uint indexOffset, int readLength, CancellationToken cancel)
         {
-            LogTrace($"OnReadAsync(IG:{indexGroup}, IO:{indexOffset}, Length:{readLength})");
-            ResultReadBytes result;
+            _logger?.LogDebug("OnReadAsync(IG:{IndexGroup:x}, IO:{IndexOffset:x}, Length:{Length})", indexGroup, indexOffset, readLength);
 
             /* Distinguish between services like in OnWriteAsync */
-            result = ResultReadBytes.CreateSuccess(_dataBuffer.AsMemory());
+            if (indexGroup != IG_DATA)
+                return Task.FromResult(ResultReadBytes.CreateError(AdsErrorCode.DeviceInvalidGroup));
 
-            // or Error with ErrorCode
-            // result = ResultReadBytes.CreateError(AdsErrorCode.DeviceNotSupported);
-            return Task.FromResult(result);
+            if (indexOffset + readLength > _dataBuffer.Length)
+                return Task.FromResult(ResultReadBytes.CreateError(AdsErrorCode.DeviceInvalidSize));
+
+            byte[] data;
+            lock (_sync)
+            {
+                // Return a copy, the buffer can be changed by a concurrent write
+                data = _dataBuffer.AsSpan((int)indexOffset, readLength).ToArray();
+            }
+            return Task.FromResult(ResultReadBytes.CreateSuccess(data));
         }
 
         /* Handler function for ReadWrite Indication */
         protected override Task<ResultReadWriteBytes> OnReadWriteAsync(AmsAddress address, uint invokeId, uint indexGroup, uint indexOffset, int readLength, ReadOnlyMemory<byte> writeData, CancellationToken cancel)
         {
-            LogTrace($"OnReadWriteAsync(IG:{indexGroup}, IO:{indexOffset}, ReadLen:{readLength}, WriteLen:{writeData.Length})");
+            _logger?.LogDebug("OnReadWriteAsync(IG:{IndexGroup:x}, IO:{IndexOffset:x}, ReadLen:{ReadLength}, WriteLen:{WriteLength})", indexGroup, indexOffset, readLength, writeData.Length);
 
-            ResultReadWriteBytes result;
+            /* Distinguish between services like in OnWriteAsync */
+            if (indexGroup != IG_DATA)
+                return Task.FromResult(ResultReadWriteBytes.CreateError(AdsErrorCode.DeviceInvalidGroup));
 
-            /* Distinguish between services like in AdsWriteInd */
+            if (readLength != _dataBuffer.Length || writeData.Length != _dataBuffer.Length)
+                return Task.FromResult(ResultReadWriteBytes.CreateError(AdsErrorCode.DeviceInvalidSize));
 
-            if (readLength == 4 && writeData.Length == 4)
+            // Exchange: return the old buffer content and store the written data
+            byte[] oldData;
+            lock (_sync)
             {
-                result = ResultReadWriteBytes.CreateSuccess(_dataBuffer.AsMemory(0, 4));
+                oldData = _dataBuffer.ToArray();
+                writeData.Span.CopyTo(_dataBuffer);
             }
-            else
-            {
-                result = ResultReadWriteBytes.CreateError(AdsErrorCode.DeviceInvalidSize);
-            }
-
-            return Task.FromResult(result);
+            return Task.FromResult(ResultReadWriteBytes.CreateSuccess(oldData));
         }
 
         /* Handler function for ReadDeviceState Indication */
         protected override Task<ResultReadDeviceState> OnReadDeviceStateAsync(AmsAddress address, uint invokeId, CancellationToken cancel)
         {
-            LogTrace("OnReadDeviceStateAsync()");
+            _logger?.LogDebug("OnReadDeviceStateAsync()");
 
             StateInfo state = new StateInfo(_adsState, _deviceState);
             ResultReadDeviceState result = ResultReadDeviceState.CreateSuccess(state);
@@ -203,7 +187,7 @@ namespace S60_Server
         /* Handler function for WriteControl Indication */
         protected override Task<ResultAds> OnWriteControlAsync(AmsAddress sender, uint invokeId, AdsState adsState, ushort deviceState, ReadOnlyMemory<byte> data, CancellationToken cancel)
         {
-            LogTrace($"OnWriteControlAsync(AdsState:{adsState}, DeviceState:{deviceState}, Length:{data.Length})");
+            _logger?.LogDebug("OnWriteControlAsync(AdsState:{AdsState}, DeviceState:{DeviceState}, Length:{Length})", adsState, deviceState, data.Length);
 
             // Set requested ADS and device status
 
@@ -217,47 +201,71 @@ namespace S60_Server
         /* Handler function for AddDeviceNotification Indication */
         protected override Task<ResultHandle> OnAddDeviceNotificationAsync(AmsAddress sender, uint invokeId, uint indexGroup, uint indexOffset, int dataLength, AmsAddress receiver, NotificationSettings settings, CancellationToken cancel)
         {
-            LogTrace($"OnAddDeviceNotificationAsync(IG:{indexGroup}, IO:{indexOffset}, Length:{dataLength}");
+            _logger?.LogDebug("OnAddDeviceNotificationAsync(IG:{IndexGroup:x}, IO:{IndexOffset:x}, Length:{Length})", indexGroup, indexOffset, dataLength);
 
-            /* Create a new notification entry an store it in the notification table */
-            NotificationRequestEntry notEntry = new NotificationRequestEntry(receiver, indexGroup, indexOffset, dataLength, settings);
+            if (indexGroup != IG_DATA)
+                return Task.FromResult(ResultHandle.CreateError(AdsErrorCode.DeviceInvalidGroup));
 
-            _notificationTable.AddOrUpdate(_currentNotificationHandle, notEntry, (key, value) => notEntry);
-            ResultHandle result = ResultHandle.CreateSuccess(_currentNotificationHandle);
+            if (indexOffset + dataLength > _dataBuffer.Length)
+                return Task.FromResult(ResultHandle.CreateError(AdsErrorCode.DeviceInvalidSize));
 
-            _currentNotificationHandle++;
-            return Task.FromResult(result);
-
+            /* Create a new notification entry an store it in the notification table.
+             * The notifications are sent to the 'receiver' address (see SendNotificationsAsync).
+             */
+            uint handle = (uint)Interlocked.Increment(ref _lastNotificationHandle);
+            _notificationTable[handle] = new NotificationRequestEntry(receiver, indexGroup, indexOffset, dataLength, settings);
+            return Task.FromResult(ResultHandle.CreateSuccess(handle));
         }
 
         /* Handler function for DeleteDeviceNotification Indication */
         protected override Task<ResultAds> OnDeleteDeviceNotificationAsync(AmsAddress sender, uint invokeId, uint hNotification, CancellationToken cancel)
         {
-            LogTrace("OnDeleteDeviceNotificationAsync(Handle:{2})", hNotification);
-
-            ResultAds result;
+            _logger?.LogDebug("OnDeleteDeviceNotificationAsync(Handle:{Handle})", hNotification);
 
             /* check if the requested notification handle is still in the notification table */
-            if (_notificationTable.ContainsKey(hNotification))
-            {
-                NotificationRequestEntry entry = null;
-                _notificationTable.TryRemove(hNotification, out entry);
-                result = ResultAds.CreateSuccess();
-            }
-            else // notification handle is not in the notification table -> return an error code
-                 // to the requester
-            {
-                result = ResultAds.CreateError(AdsErrorCode.DeviceNotifyHandleInvalid);
-            }
+            ResultAds result = _notificationTable.TryRemove(hNotification, out _)
+                ? ResultAds.CreateSuccess()
+                : ResultAds.CreateError(AdsErrorCode.DeviceNotifyHandleInvalid); // unknown handle
 
             return Task.FromResult(result);
+        }
+
+        /// <summary>
+        /// Sends the current data to all registered notifications.
+        /// </summary>
+        /// <remarks>
+        /// This sample sends on every write to <see cref="IG_DATA"/> (OnChange). A complete implementation evaluates the
+        /// <see cref="NotificationSettings"/> of each entry (Cyclic / OnChange, CycleTime, MaxDelay) and also sends the current
+        /// value once after registering.
+        /// </remarks>
+        private async Task SendNotificationsAsync(CancellationToken cancel)
+        {
+            foreach (KeyValuePair<uint, NotificationRequestEntry> pair in _notificationTable)
+            {
+                NotificationRequestEntry entry = pair.Value;
+                byte[] data;
+                lock (_sync)
+                {
+                    data = _dataBuffer.AsSpan((int)entry.IndexOffset, entry.Length).ToArray();
+                }
+
+                NotificationDataSample sample = new NotificationDataSample(pair.Key, data);
+                NotificationSamplesStamp stamp = new NotificationSamplesStamp(DateTimeOffset.Now, new[] { sample });
+                AdsErrorCode result = await DeviceNotificationRequestAsync(entry.Receiver, 0, 1, new[] { stamp }, cancel);
+
+                if (result != AdsErrorCode.NoError)
+                {
+                    // The receiver is gone (e.g. the client was closed without deleting the notification)
+                    _logger?.LogWarning("Notification {Handle} to {Receiver} failed with {Error}, removing it", pair.Key, entry.Receiver, result);
+                    _notificationTable.TryRemove(pair.Key, out _);
+                }
+            }
         }
 
         /* Handler function for DeviceNotification Indication */
         protected override Task<ResultAds> OnDeviceNotificationAsync(AmsAddress sender, NotificationSamplesStamp[] stampHeaders, CancellationToken cancel)
         {
-            LogTrace($"OnDeviceNotificationAsync(Address:{sender}, NumStampHeaders:{stampHeaders.Length})");
-            LogInformation("Received Device Notification Request");
+            _logger?.LogDebug("OnDeviceNotificationAsync(Address:{Address}, NumStampHeaders:{Count})", sender, stampHeaders.Length);
 
             /*
              * Call notification handlers.
@@ -265,100 +273,19 @@ namespace S60_Server
             return Task.FromResult(ResultAds.CreateSuccess());
         }
         
-        /* Overwrite the  confirmation methods of the AdsServer class for the requests your ADS server
-         * sends. They are called upon incoming responses. These sample implementations only add a log message
-         * to the default implementation returning AdsErrorCode.Succeeded
-         *
-         * They are not necessary for implementing an AdsServer!
-        */
-
-        //protected override Task<AdsErrorCode> OnReadDeviceStateConfirmationAsync(AmsAddress sender, uint invokeId, AdsErrorCode result, AdsState adsState, ushort deviceState, CancellationToken cancel)
-        //{
-        //    LogTrace("ReadDeviceStateConfirmation(Address:{0}, ID:{1}, Result:{2}, AdsState:{3}, DeviceState:{4})", sender, invokeId, result, adsState, deviceState);
-        //    LogInformation("Received Read State Confirmation");
-        //    return Task.FromResult(AdsErrorCode.Succeeded);
-        //}
-
-        //protected override Task<AdsErrorCode> OnReadConfirmationAsync(AmsAddress sender, uint invokeId, AdsErrorCode result, ReadOnlyMemory<byte> readData, CancellationToken cancel)
-        //{
-        //    LogTrace("ReadConfirmation(Address:{0}, ID:{1}, IG:{2}, Result:{3}, Length:{4})", sender, invokeId, result, readData.Length);
-        //    LogInformation("Received Read Confirmation");
-
-        //    return Task.FromResult(AdsErrorCode.Succeeded);
-        //}
-
-        //protected override Task<AdsErrorCode> OnWriteConfirmationAsync(AmsAddress sender, uint invokeId, AdsErrorCode result, CancellationToken cancel)
-        //{
-        //    LogTrace("WriteConfirmation(Address:{0}, ID:{1}, Result:{2})", sender, invokeId, result);
-        //    LogInformation("Received Write Confirmation");
-
-        //    return Task.FromResult(AdsErrorCode.Succeeded);
-        //}
-
-        //protected override Task<AdsErrorCode> OnReadDeviceInfoConfirmationAsync(AmsAddress sender, uint invokeId, AdsErrorCode result, string name, AdsVersion version, CancellationToken cancel)
-        //{
-        //    LogTrace("ReadDeviceInfoConfirmation(Address:{0}, ID:{1}, Result:{2}, Name:{3}, Version:{4})", sender, invokeId, result, name, version);
-        //    LogInformation("Received Read Device Info Confirmation");
-
-        //    return Task.FromResult(AdsErrorCode.Succeeded);
-        //}
-
-        //protected override Task<AdsErrorCode> OnWriteControlConfirmationAsync(AmsAddress sender, uint invokeId, AdsErrorCode result, CancellationToken cancel)
-        //{
-        //    LogTrace("WriteControlConfirmation(Address:{0}, ID:{1}, Result:{2})", sender, invokeId, result);
-        //    LogInformation("Received Write Control Confirmation");
-
-        //    return Task.FromResult(AdsErrorCode.Succeeded);
-        //}
-
-        //protected override Task<AdsErrorCode> OnAddDeviceNotificationConfirmationAsync(AmsAddress sender, uint invokeId, AdsErrorCode result, uint notificationHandle, CancellationToken cancel)
-        //{
-        //    //_serverLogger.ServerNotificationHandle = notificationHandle;
-
-        //    LogTrace("AddDeviceNotificationConfirmation(Address:{0}, ID:{1}, Result:{2}, Handle:{3})", sender, invokeId, result, notificationHandle);
-        //    LogInformation("Received Add Device Notification Confirmation. Notification handle: " + notificationHandle);
-
-        //    return Task.FromResult(AdsErrorCode.Succeeded);
-        //}
-
-        //protected override Task<AdsErrorCode> OnDeleteDeviceNotificationConfirmationAsync(AmsAddress sender, uint invokeId, AdsErrorCode result, CancellationToken cancel)
-        //{
-        //    LogTrace("DeleteDeviceNotificationConfirmation(Address:{0}, ID:{1}, Result:{2})", sender, invokeId, result);
-        //    LogInformation("Received Delete Device Notification Confirmation");
-
-        //    return Task.FromResult(AdsErrorCode.Succeeded);
-        //}
-
-        //protected override Task<AdsErrorCode> OnReadWriteConfirmationAsync(AmsAddress sender, uint invokeId, AdsErrorCode result, ReadOnlyMemory<byte> readData, CancellationToken cancel)
-        //{
-        //    LogTrace("AddDeviceNotificationIndication(Address:{0}, ID:{1}, Result:{2}, Length:{3})", sender, invokeId, result, readData.Length);
-        //    LogInformation("Received Read Write Confirmation");
-        //    return Task.FromResult(AdsErrorCode.Succeeded);
-        //}
+        /* A server that also sends requests (e.g. to itself or to other ADS devices) receives the responses in the
+         * On*ConfirmationAsync handlers. They are not necessary for implementing an AdsServer; see
+         * ServerSamples/AdsServerSample for an example.
+         */
     }
 
     /// <summary>
     /// AdsSampleServer Notification request entry
     /// </summary>
-    internal class NotificationRequestEntry
-    {
-        private AmsAddress _sender;     // the AmsNetId of the requester
-        private uint _indexGroup;       // the requested index group
-        private uint _indexOffset;      // the requested index offset
-        private int _length;            // the number of bytes to send
-        NotificationSettings _settings; // the notification settings
-
-        internal NotificationRequestEntry(AmsAddress sender,
-                                          uint indexGroup,
-                                          uint indexOffset,
-                                          int dataLength,
-                                          NotificationSettings settings)
-        {
-            _sender = sender;
-            _indexGroup = indexGroup;
-            _indexOffset = indexOffset;
-            _length = dataLength;
-            _settings = settings;
-        }
-    }
+    /// <param name="Receiver">The address the notifications are sent to.</param>
+    /// <param name="IndexGroup">The requested index group.</param>
+    /// <param name="IndexOffset">The requested index offset.</param>
+    /// <param name="Length">The number of bytes to send.</param>
+    /// <param name="Settings">The notification settings (transmission mode, cycle time, max delay).</param>
+    internal sealed record NotificationRequestEntry(AmsAddress Receiver, uint IndexGroup, uint IndexOffset, int Length, NotificationSettings Settings);
 }
